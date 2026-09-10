@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class QuotationResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $this->resource->loadMissing(['customer', 'commercial', 'items']);
+
+        return [
+            'id' => $this->id,
+            'quotationNumber' => $this->quotation_number,
+            'customerId' => $this->customer_id,
+            'customer' => new CustomerResource($this->customer),
+            'commercialId' => $this->commercial_id,
+            'commercialName' => $this->commercial->name,
+            'opportunityId' => $this->whenNotNull($this->opportunity_id),
+            'projectTitle' => $this->project_title,
+            'deliveryLocation' => $this->delivery_location,
+            'date' => $this->date,
+            'validityDays' => $this->validity_days,
+            'status' => $this->status,
+            'visualMode' => $this->whenNotNull($this->visual_mode),
+            'items' => QuotationItemResource::collection($this->items),
+            'deliveryFee' => $this->whenNotNull($this->delivery_fee),
+            'deliveryIncluded' => $this->whenNotNull($this->delivery_included),
+            'depositPercentage' => $this->whenNotNull($this->deposit_percentage),
+            'totalHT' => $this->total_ht,
+            'vatRate' => $this->vat_rate,
+            'vatAmount' => $this->vat_amount,
+            'totalTTC' => $this->total_ttc,
+            'notes' => $this->whenNotNull($this->notes),
+            'deliveryDelay' => $this->delivery_delay,
+            'paymentTerms' => $this->payment_terms,
+            'publicToken' => $this->public_token,
+            'publicLinkEnabled' => $this->public_link_enabled,
+            'createdAt' => $this->created_at->utc()->format('Y-m-d\TH:i:s\Z'),
+            'updatedAt' => $this->updated_at->utc()->format('Y-m-d\TH:i:s\Z'),
+        ];
+    }
+}
