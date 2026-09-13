@@ -675,7 +675,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
 
               {/* Instagram + icon */}
               <a
-                href={companySettings.instagramUrl || "https://instagram.com/divanya.luxury"}
+                href={companySettings.instagramUrl || "https://instagram.com/divanyaluxury"}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-1 text-[#4A453E] hover:text-[#8C7A5D] transition-colors font-semibold"

@@ -673,7 +673,7 @@ table.items tbody tr:last-child td { border-bottom: none; }
     $phoneTel = preg_replace('/[^0-9+]/', '', (string) $phoneDisplay) ?: '';
     $wa1 = $waDigits($settings->whatsapp_number ?: '0661153279');
     $wa2 = $waDigits($settings->whatsapp_number_2);
-    $instagramUrl = $settings->instagram_url ?: 'https://instagram.com/divanya.luxury';
+    $instagramUrl = $settings->instagram_url ?: 'https://instagram.com/divanyaluxury';
     $addressDisplay = $settings->address
         ?: ($settings->showroom ?: '17-19-21-23, Rue Mohamed Abdou (Palmiers), Casablanca');
 @endphp

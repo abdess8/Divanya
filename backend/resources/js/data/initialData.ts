@@ -32,7 +32,7 @@ Notre engagement : proposer un mobilier de qualité, un accompagnement personnal
 DIVANYA — L’art d’aménager vos espaces avec élégance.`,
   logoUrl: "/divanya-logo-transparent.png",
   showroomImage: "/showroom-facade.jpg",
-  instagramUrl: "https://instagram.com/divanya.luxury",
+  instagramUrl: "https://instagram.com/divanyaluxury",
   facebookUrl: "https://facebook.com/divanyaluxury",
   googleMapsUrl: "https://maps.google.com/?q=19+Rue+Mohamed+Abdou+Palmiers+Casablanca",
   whatsappNumber: "0661153279",

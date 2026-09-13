@@ -332,7 +332,7 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
 
           <div className="flex items-center gap-3 text-[10px]">
             <a
-              href={companySettings.instagramUrl || 'https://instagram.com/divanya.luxury'}
+              href={companySettings.instagramUrl || 'https://instagram.com/divanyaluxury'}
               target="_blank"
               rel="noreferrer"
               className="text-slate-600 hover:text-slate-900"
@@ -622,7 +622,7 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
 
           <div className="flex items-center gap-3 text-[10px]">
             <a
-              href={companySettings.instagramUrl || 'https://instagram.com/divanya.luxury'}
+              href={companySettings.instagramUrl || 'https://instagram.com/divanyaluxury'}
               target="_blank"
               rel="noreferrer"
               className="text-slate-600 hover:text-slate-900"

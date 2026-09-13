@@ -277,7 +277,7 @@ export const SettingsView: React.FC = () => {
                 type="text"
                 value={form.instagramUrl || ''}
                 onChange={e => handleChange('instagramUrl', e.target.value)}
-                placeholder="https://instagram.com/divanya.luxury"
+                placeholder="https://instagram.com/divanyaluxury"
                 className="w-full bg-[#FAF8F3] dark:bg-zinc-800/70 border border-[#E8E5DE] dark:border-zinc-700 rounded-[11px] px-3 py-2 text-[#171717] dark:text-white outline-none focus:border-[#D99A00]"
               />
             </div>

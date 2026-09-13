@@ -225,7 +225,7 @@ class CrmDemoSeeder extends Seeder
             'presentation_text' => "DIVANYA est une enseigne spécialisée dans la vente d’ameublement, de décoration et de solutions d’aménagement intérieur, proposant une sélection de mobilier pensée pour répondre aux exigences des particuliers comme des professionnels.\n\nÀ travers 4 magasins, DIVANYA accompagne ses clients dans leurs projets en leur proposant des collections alliant élégance, confort, qualité et fonctionnalité.\n\nNotre équipe met son savoir-faire et son sens du conseil au service de chaque projet, de la sélection des pièces jusqu’à leur intégration harmonieuse dans les espaces.\n\nNotre engagement : proposer un mobilier de qualité, un accompagnement personnalisé et une expérience client à la hauteur de vos projets.\n\nDIVANYA — L’art d’aménager vos espaces avec élégance.",
             'logo_url' => '/divanya-logo-transparent.png',
             'showroom_image' => '/showroom-facade.jpg',
-            'instagram_url' => 'https://instagram.com/divanya.luxury',
+            'instagram_url' => 'https://instagram.com/divanyaluxury',
             'facebook_url' => 'https://facebook.com/divanyaluxury',
             'google_maps_url' => 'https://maps.google.com/?q=19+Rue+Mohamed+Abdou+Palmiers+Casablanca',
             'whatsapp_number' => '0661153279',
