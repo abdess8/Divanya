@@ -37,7 +37,7 @@
         @viteReactRefresh
         @vite('resources/js/main.tsx')
     </head>
-    <body class="bg-[#F7F4EE] text-[#1C1917] antialiased selection:bg-[#C4A35A]/30 selection:text-[#1C1917] overflow-hidden">
+    <body class="bg-[#F7F4EE] text-[#1C1917] antialiased selection:bg-[#C4A35A]/30 selection:text-[#1C1917]">
         <div id="root"></div>
     </body>
 </html>

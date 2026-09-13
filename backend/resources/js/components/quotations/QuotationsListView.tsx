@@ -4,7 +4,8 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { Quotation, QuotationStatus } from '../../types';
 import { formatMAD, formatDateFR, calculateValidityDate } from '../../lib/formatters';
 import { QuotationQuickPreviewDrawer } from './QuotationQuickPreviewDrawer';
-import { KpiCard, AppButton, PageHeader } from '../ui';
+import { KpiCard, AppButton, PageHeader, ConfirmDeleteModal, WhatsAppIcon } from '../ui';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
 import { api } from '../../services/api';
 import {
   Search,
@@ -13,8 +14,6 @@ import {
   Edit3,
   Copy,
   Trash2,
-  MessageCircle,
-  Archive,
   LayoutList,
   Columns3,
   ChevronDown,
@@ -166,6 +165,7 @@ export const QuotationsListView: React.FC = () => {
   // Drawer state
   const [selectedQuotationForDrawer, setSelectedQuotationForDrawer] = useState<Quotation | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
+  const deleteConfirm = useConfirmDelete();
 
   const totalCount = quotations.length;
   const totalValueTTC = quotations.reduce((acc, q) => acc + (q.totalTTC || 0), 0);
@@ -206,18 +206,17 @@ export const QuotationsListView: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string, number: string) => {
-    if (confirm(`Confirmez-vous la suppression définitive du devis ${number} ?`)) {
-      try {
-        await deleteQuotation(id);
-        if (selectedQuotationForDrawer?.id === id) {
-          setIsDrawerOpen(false);
-        }
-        showToast(`Devis ${number} supprimé.`);
-      } catch (e: any) {
-        showToast(e.message || 'Erreur suppression', 'error');
+  const handleDelete = (id: string, number: string) => {
+    deleteConfirm.requestDelete(id, number);
+  };
+
+  const confirmDeleteQuotation = async () => {
+    await deleteConfirm.runConfirm(async pending => {
+      await deleteQuotation(pending.id);
+      if (selectedQuotationForDrawer?.id === pending.id) {
+        setIsDrawerOpen(false);
       }
-    }
+    });
   };
 
   const handleStatusChange = async (id: string, status: QuotationStatus) => {
@@ -241,18 +240,6 @@ export const QuotationsListView: React.FC = () => {
       window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
     } catch (e: any) {
       showToast(e?.message || 'Erreur partage WhatsApp', 'error');
-    }
-  };
-
-  const handleArchive = async (quote: Quotation) => {
-    try {
-      await updateQuotation(quote.id, { status: 'Expiré' });
-      if (selectedQuotationForDrawer?.id === quote.id) {
-        setSelectedQuotationForDrawer(prev => (prev ? { ...prev, status: 'Expiré' } : null));
-      }
-      showToast(`Devis ${quote.quotationNumber} archivé.`);
-    } catch (e: any) {
-      showToast(e.message || 'Erreur archivage', 'error');
     }
   };
 
@@ -475,10 +462,11 @@ export const QuotationsListView: React.FC = () => {
                             </button>
                             <button
                               onClick={() => handleShare(quote)}
-                              className={actionBtnClass}
+                              className="p-1.5 rounded-[8px] border border-[#25D366]/40 bg-[#25D366] text-white hover:bg-[#1ebe57] transition-colors cursor-pointer"
                               title="Partager via WhatsApp"
+                              aria-label="Partager via WhatsApp"
                             >
-                              <MessageCircle className="w-3.5 h-3.5" />
+                              <WhatsAppIcon className="w-3.5 h-3.5" />
                             </button>
                             {isDirectrice && (
                               <>
@@ -495,13 +483,6 @@ export const QuotationsListView: React.FC = () => {
                                   title="Dupliquer"
                                 >
                                   <Copy className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => handleArchive(quote)}
-                                  className={actionBtnClass}
-                                  title="Archiver"
-                                >
-                                  <Archive className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => handleDelete(quote.id, quote.quotationNumber)}
@@ -651,6 +632,15 @@ export const QuotationsListView: React.FC = () => {
         onDuplicate={id => handleDuplicate(id)}
         onDelete={(id, num) => handleDelete(id, num)}
         onStatusChange={(id, st) => handleStatusChange(id, st)}
+      />
+
+      <ConfirmDeleteModal
+        open={deleteConfirm.open}
+        itemName={deleteConfirm.pending ? `Devis ${deleteConfirm.pending.label}` : undefined}
+        message="Cette action est irréversible. Voulez-vous vraiment supprimer ce devis ?"
+        loading={deleteConfirm.loading}
+        onCancel={deleteConfirm.cancel}
+        onConfirm={confirmDeleteQuotation}
       />
     </div>
   );

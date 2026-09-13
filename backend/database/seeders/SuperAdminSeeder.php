@@ -35,7 +35,7 @@ class SuperAdminSeeder extends Seeder
                 'id' => $existingId,
                 'first_name' => 'Salma',
                 'last_name' => 'Benjelloun',
-                'name' => 'Salma Benjelloun',
+                'name' => 'Maria Tber',
                 'phone' => '+212 6 61 88 99 00',
                 'role_id' => $role->id,
                 'active' => true,

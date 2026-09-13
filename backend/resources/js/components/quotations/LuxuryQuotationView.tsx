@@ -16,8 +16,8 @@ import {
   Check,
   Instagram,
   Facebook,
-  MessageCircle,
 } from 'lucide-react';
+import { WhatsAppIcon } from '../ui';
 
 interface LuxuryQuotationViewProps {
   quotation: Quotation;
@@ -651,7 +651,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
                   className="flex items-center gap-1 text-[#4A453E] hover:text-emerald-700 transition-colors font-medium"
                   title="WhatsApp 1 : 06 61 15 32 79"
                 >
-                  <MessageCircle className="w-2.5 h-2.5 text-[#25D366] shrink-0" />
+                  <WhatsAppIcon className="w-2.5 h-2.5 text-[#25D366] shrink-0" />
                   <span className="tabular-nums">{companySettings.whatsappNumber || '0661153279'}</span>
                 </a>
 

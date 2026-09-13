@@ -6,7 +6,8 @@ import { formatMAD } from '../../lib/formatters';
 import { api } from '../../services/api';
 import { ProductDetailModal } from './ProductDetailModal';
 import { ProductFormModal } from './ProductFormModal';
-import { AppButton, EmptyState, PageHeader, StatusBadge } from '../ui';
+import { AppButton, EmptyState, PageHeader, StatusBadge, ConfirmDeleteModal } from '../ui';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
 import * as XLSX from 'xlsx';
 import {
   Search,
@@ -68,6 +69,7 @@ export const ProductsView: React.FC = () => {
   const [bulkCategory, setBulkCategory] = useState('');
   const [bulkStock, setBulkStock] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
+  const deleteConfirm = useConfirmDelete<{ ids?: string[] }>();
 
   const effectiveSearch = (searchTerm || globalSearch || '').toLowerCase().trim();
 
@@ -142,52 +144,60 @@ export const ProductsView: React.FC = () => {
     setBulkStock('');
   };
 
-  const handleDelete = async (id: string, ref: string) => {
-    if (!confirm(`Supprimer le produit ${ref} ?`)) return;
-    try {
-      await deleteProduct(id);
-      setSelectedIds(prev => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Erreur suppression';
-      showToast(message, 'error');
-    }
+  const handleDelete = (id: string, ref: string) => {
+    deleteConfirm.requestDelete(id, ref);
   };
 
-  const handleBulkDelete = async () => {
-    if (!canDelete || selectedCount === 0) return;
-    if (!confirm(`Supprimer définitivement ${selectedCount} produit(s) sélectionné(s) ?`)) return;
-
-    setBulkBusy(true);
-    const ids = [...selectedIds];
-    let deleted = 0;
-    let failed = 0;
-
-    try {
-      for (const id of ids) {
+  const confirmDeleteProduct = async () => {
+    await deleteConfirm.runConfirm(async pending => {
+      const bulkIds = pending.payload?.ids;
+      if (bulkIds && bulkIds.length > 0) {
+        setBulkBusy(true);
+        let deleted = 0;
+        let failed = 0;
         try {
-          await api.deleteProduct(id);
-          deleted++;
-        } catch {
-          failed++;
+          for (const id of bulkIds) {
+            try {
+              await api.deleteProduct(id);
+              deleted++;
+            } catch {
+              failed++;
+            }
+          }
+          await refreshAllData();
+          clearSelection();
+          if (failed > 0) {
+            showToast(`${deleted} supprimé(s), ${failed} échec(s)`, deleted > 0 ? 'info' : 'error');
+            if (deleted === 0) throw new Error('Aucun produit n’a pu être supprimé.');
+          } else {
+            showToast(`${deleted} produit(s) supprimé(s)`);
+          }
+        } catch (e: unknown) {
+          const message = e instanceof Error ? e.message : 'Erreur suppression multiple';
+          showToast(message, 'error');
+          throw e;
+        } finally {
+          setBulkBusy(false);
         }
+        return;
       }
-      await refreshAllData();
-      clearSelection();
-      if (failed > 0) {
-        showToast(`${deleted} supprimé(s), ${failed} échec(s)`, deleted > 0 ? 'info' : 'error');
-      } else {
-        showToast(`${deleted} produit(s) supprimé(s)`);
+
+      await deleteProduct(pending.id);
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        next.delete(pending.id);
+        return next;
+      });
+      if (detailProduct?.id === pending.id) {
+        setDetailProduct(null);
       }
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Erreur suppression multiple';
-      showToast(message, 'error');
-    } finally {
-      setBulkBusy(false);
-    }
+    });
+  };
+
+  const handleBulkDelete = () => {
+    if (!canDelete || selectedCount === 0) return;
+    const ids = [...selectedIds];
+    deleteConfirm.requestDelete('bulk', `${ids.length} produit(s)`, { ids });
   };
 
   const handleBulkEdit = async () => {
@@ -747,6 +757,17 @@ export const ProductsView: React.FC = () => {
             setFormProduct(detailProduct);
             setDetailProduct(null);
           }}
+          onDelete={
+            canDelete
+              ? id => {
+                  const ref =
+                    detailProduct.id === id
+                      ? detailProduct.reference
+                      : products.find(p => p.id === id)?.reference || id;
+                  handleDelete(id, ref);
+                }
+              : undefined
+          }
         />
       )}
 
@@ -756,6 +777,19 @@ export const ProductsView: React.FC = () => {
           onClose={() => setFormProduct(undefined)}
         />
       )}
+
+      <ConfirmDeleteModal
+        open={deleteConfirm.open}
+        itemName={deleteConfirm.pending?.label}
+        message={
+          deleteConfirm.pending?.payload?.ids
+            ? `Cette action est irréversible. Voulez-vous vraiment supprimer ${deleteConfirm.pending.label} sélectionné(s) ?`
+            : 'Cette action est irréversible. Voulez-vous vraiment supprimer cet élément ?'
+        }
+        loading={deleteConfirm.loading || bulkBusy}
+        onCancel={deleteConfirm.cancel}
+        onConfirm={confirmDeleteProduct}
+      />
     </div>
   );
 };

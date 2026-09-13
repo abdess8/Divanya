@@ -14,7 +14,8 @@ import {
 import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
 import { usePermissions } from '../../hooks/usePermissions';
-import { PageHeader, AppButton } from '../ui';
+import { PageHeader, AppButton, ConfirmDeleteModal } from '../ui';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
 import {
   DiscountRule,
   FinanceOverview,
@@ -128,6 +129,7 @@ export const FinanceView: React.FC = () => {
   // Discount form
   const [discountEdit, setDiscountEdit] = useState<Partial<DiscountRule> | null>(null);
   const [discountPercent, setDiscountPercent] = useState(5);
+  const deleteConfirm = useConfirmDelete<{ kind: 'tax' | 'method' | 'term' | 'discount' }>();
 
   const load = useCallback(async () => {
     try {
@@ -215,15 +217,8 @@ export const FinanceView: React.FC = () => {
     }
   };
 
-  const deleteTax = async (rate: TaxRate) => {
-    if (!confirm(`Supprimer « ${rate.name} » ?`)) return;
-    try {
-      await api.deleteTaxRate(rate.id);
-      showToast('Taux supprimé');
-      await load();
-    } catch (error: any) {
-      showToast(error.message, 'error');
-    }
+  const deleteTax = (rate: TaxRate) => {
+    deleteConfirm.requestDelete(String(rate.id), rate.name, { kind: 'tax' });
   };
 
   // ── Payment methods ───────────────────────────────────────────
@@ -245,15 +240,8 @@ export const FinanceView: React.FC = () => {
     }
   };
 
-  const deleteMethod = async (m: PaymentMethod) => {
-    if (!confirm(`Supprimer « ${m.name} » ?`)) return;
-    try {
-      await api.deletePaymentMethod(m.id);
-      showToast('Mode de paiement supprimé');
-      await load();
-    } catch (error: any) {
-      showToast(error.message, 'error');
-    }
+  const deleteMethod = (m: PaymentMethod) => {
+    deleteConfirm.requestDelete(String(m.id), m.name, { kind: 'method' });
   };
 
   // ── Payment terms ─────────────────────────────────────────────
@@ -282,15 +270,8 @@ export const FinanceView: React.FC = () => {
     }
   };
 
-  const deleteTerm = async (t: PaymentTerm) => {
-    if (!confirm(`Supprimer « ${t.name} » ?`)) return;
-    try {
-      await api.deletePaymentTerm(t.id);
-      showToast('Conditions supprimées');
-      await load();
-    } catch (error: any) {
-      showToast(error.message, 'error');
-    }
+  const deleteTerm = (t: PaymentTerm) => {
+    deleteConfirm.requestDelete(String(t.id), t.name, { kind: 'term' });
   };
 
   // ── Discounts ─────────────────────────────────────────────────
@@ -319,15 +300,34 @@ export const FinanceView: React.FC = () => {
     }
   };
 
-  const deleteDiscount = async (d: DiscountRule) => {
-    if (!confirm(`Supprimer « ${d.name} » ?`)) return;
-    try {
-      await api.deleteDiscountRule(d.id);
-      showToast('Règle supprimée');
-      await load();
-    } catch (error: any) {
-      showToast(error.message, 'error');
-    }
+  const deleteDiscount = (d: DiscountRule) => {
+    deleteConfirm.requestDelete(String(d.id), d.name, { kind: 'discount' });
+  };
+
+  const confirmFinanceDelete = async () => {
+    await deleteConfirm.runConfirm(async pending => {
+      const id = Number(pending.id);
+      const kind = pending.payload?.kind;
+      try {
+        if (kind === 'tax') {
+          await api.deleteTaxRate(id);
+          showToast('Taux supprimé');
+        } else if (kind === 'method') {
+          await api.deletePaymentMethod(id);
+          showToast('Mode de paiement supprimé');
+        } else if (kind === 'term') {
+          await api.deletePaymentTerm(id);
+          showToast('Conditions supprimées');
+        } else if (kind === 'discount') {
+          await api.deleteDiscountRule(id);
+          showToast('Règle supprimée');
+        }
+        await load();
+      } catch (error: any) {
+        showToast(error.message || 'Impossible de supprimer cet élément.', 'error');
+        throw error;
+      }
+    });
   };
 
   if (loading) {
@@ -1156,6 +1156,15 @@ export const FinanceView: React.FC = () => {
           </div>
         </section>
       )}
+
+      <ConfirmDeleteModal
+        open={deleteConfirm.open}
+        itemName={deleteConfirm.pending?.label}
+        message="Cette action est irréversible. Voulez-vous vraiment supprimer cet élément ?"
+        loading={deleteConfirm.loading}
+        onCancel={deleteConfirm.cancel}
+        onConfirm={confirmFinanceDelete}
+      />
     </div>
   );
 };

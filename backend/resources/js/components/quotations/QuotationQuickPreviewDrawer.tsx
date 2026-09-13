@@ -14,7 +14,6 @@ import {
   Edit3,
   Copy,
   Trash2,
-  MessageCircle,
   Calendar,
   Clock,
   MapPin,
@@ -29,6 +28,7 @@ import {
   Layers,
   Download,
 } from 'lucide-react';
+import { WhatsAppIcon } from '../ui';
 
 interface QuotationQuickPreviewDrawerProps {
   quotation: Quotation | null;
@@ -439,11 +439,11 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
 
             <button
               onClick={handleWhatsApp}
-              className="py-2 px-3 bg-white dark:bg-zinc-800 hover:bg-[#FAF8F3] border border-[#E8E5DE] dark:border-zinc-700 text-[#171717] dark:text-white text-[11px] font-semibold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="py-2 px-3 bg-[#25D366] hover:bg-[#1ebe57] text-white text-[11px] font-bold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               title="Partager via WhatsApp"
             >
-              <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
-              <span>WhatsApp</span>
+              <WhatsAppIcon className="w-3.5 h-3.5" />
+              <span>Partager</span>
             </button>
 
             <button

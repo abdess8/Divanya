@@ -61,6 +61,8 @@ export function buildWhatsAppQuotationMessage(quotation: Quotation, publicUrl: s
     'Consulter et répondre au devis :',
     publicUrl,
     '',
+    'Vous pourrez accepter ou refuser la proposition directement depuis cette page.',
+    '',
     'Cordialement,',
     'DIVANYA',
     'Showroom Casablanca',

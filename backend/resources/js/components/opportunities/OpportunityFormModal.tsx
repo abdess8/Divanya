@@ -331,7 +331,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({
                 onChange={e => setCommercialName(e.target.value)}
                 className="w-full bg-[#FAF8F3] dark:bg-zinc-800/70 border border-[#E8E5DE] dark:border-zinc-700 rounded-[11px] px-3 py-2 text-xs text-[#171717] dark:text-white focus:border-[#D99A00] outline-none cursor-pointer"
               >
-                <option value="Salma Benjelloun">Salma Benjelloun (Directrice)</option>
+                <option value="Maria Tber">Maria Tber (Directrice)</option>
                 <option value="Yassine Mansouri">Yassine Mansouri (Commercial)</option>
                 <option value="Karim Bennani">Karim Bennani (Showroom)</option>
               </select>

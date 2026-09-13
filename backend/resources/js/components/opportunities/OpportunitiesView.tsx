@@ -6,7 +6,8 @@ import { formatMAD } from '../../lib/formatters';
 import { OpportunityDetailDrawer } from './OpportunityDetailDrawer';
 import { OpportunityFormModal } from './OpportunityFormModal';
 import { LossReasonModal } from './LossReasonModal';
-import { KpiCard, AppButton, PageHeader } from '../ui';
+import { KpiCard, AppButton, PageHeader, ConfirmDeleteModal } from '../ui';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
 import {
   Briefcase,
   Plus,
@@ -17,7 +18,6 @@ import {
   Building,
   FileText,
   Copy,
-  Archive,
   Percent,
   CheckCircle2,
   Target,
@@ -57,7 +57,6 @@ export const OpportunitiesView: React.FC = () => {
     opportunities,
     updateOpportunity,
     duplicateOpportunity,
-    archiveOpportunity,
     deleteOpportunity,
     openBuilder,
     showToast,
@@ -73,7 +72,7 @@ export const OpportunitiesView: React.FC = () => {
   const [searchFilter, setSearchFilter] = useState('');
   const [commercialFilter, setCommercialFilter] = useState<string>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<string>('all');
-  const [showArchived, setShowArchived] = useState(false);
+  const deleteConfirm = useConfirmDelete();
 
   // Modals & Drawers
   const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null);
@@ -94,10 +93,9 @@ export const OpportunitiesView: React.FC = () => {
   // Combined Search: globalSearch + local search
   const effectiveSearch = (globalSearch || searchFilter).toLowerCase().trim();
 
-  // Filtered Opportunities
+  // Filtered Opportunities (archived records stay hidden; no UI to surface them)
   const visibleOpportunities = opportunities.filter(opp => {
-    if (!showArchived && opp.archived) return false;
-    if (showArchived && !opp.archived) return false;
+    if (opp.archived) return false;
 
     if (commercialFilter !== 'all' && opp.commercialName !== commercialFilter) {
       return false;
@@ -239,29 +237,19 @@ export const OpportunitiesView: React.FC = () => {
     }
   };
 
-  const handleArchive = async (id: string) => {
-    try {
-      await archiveOpportunity(id);
-      setActiveMenuOppId(null);
-    } catch (err: any) {
-      showToast(err.message || 'Erreur archivage', 'error');
-    }
+  const handleDelete = (opp: Opportunity) => {
+    const label = opp.projectName || opp.title || 'cette opportunité';
+    setActiveMenuOppId(null);
+    deleteConfirm.requestDelete(opp.id, label);
   };
 
-  const handleDelete = async (opp: Opportunity) => {
-    const label = opp.projectName || opp.title || 'cette opportunité';
-    if (!confirm(`Supprimer définitivement « ${label} » ? Cette action est irréversible.`)) {
-      return;
-    }
-    try {
-      await deleteOpportunity(opp.id);
-      if (selectedOpportunity?.id === opp.id) {
+  const confirmDeleteOpportunity = async () => {
+    await deleteConfirm.runConfirm(async pending => {
+      await deleteOpportunity(pending.id);
+      if (selectedOpportunity?.id === pending.id) {
         setSelectedOpportunity(null);
       }
-      setActiveMenuOppId(null);
-    } catch (err: any) {
-      showToast(err.message || 'Erreur suppression', 'error');
-    }
+    });
   };
 
   const liveSelectedOpportunity = selectedOpportunity
@@ -334,7 +322,7 @@ export const OpportunitiesView: React.FC = () => {
             className="app-input h-8 text-[11px] w-[140px] max-w-[28%] shrink min-w-0"
           >
             <option value="all">Commerciaux</option>
-            <option value="Salma Benjelloun">Salma Benjelloun</option>
+            <option value="Maria Tber">Maria Tber</option>
             <option value="Yassine Mansouri">Yassine Mansouri</option>
           </select>
 
@@ -350,18 +338,6 @@ export const OpportunitiesView: React.FC = () => {
             <option value="Hôtellerie">Hôtellerie</option>
             <option value="Entreprise">Entreprise</option>
           </select>
-
-          <button
-            type="button"
-            onClick={() => setShowArchived(!showArchived)}
-            className={`h-8 px-2 rounded-[var(--radius-md)] text-[11px] font-medium border transition-colors cursor-pointer shrink-0 ${
-              showArchived
-                ? 'bg-[var(--color-primary-muted)] border-[var(--color-primary-border)] text-[var(--color-primary)]'
-                : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-            }`}
-          >
-            {showArchived ? 'Archivés' : 'Archivés'}
-          </button>
 
           <div className="ml-auto flex items-center p-0.5 bg-[var(--color-bg-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border)] shrink-0">
             <button
@@ -496,13 +472,6 @@ export const OpportunitiesView: React.FC = () => {
                                       >
                                         <Copy className="w-3.5 h-3.5" />
                                         <span>Dupliquer</span>
-                                      </button>
-                                      <button
-                                        onClick={() => handleArchive(opp.id)}
-                                        className="w-full px-3 py-2 text-left text-[#171717] dark:text-white hover:bg-[#FAF8F3] dark:hover:bg-zinc-800 flex items-center gap-2"
-                                      >
-                                        <Archive className="w-3.5 h-3.5" />
-                                        <span>{opp.archived ? 'Désarchiver' : 'Archiver'}</span>
                                       </button>
                                       <div className="border-t border-[#E8E5DE] dark:border-zinc-800 my-1" />
                                       <button
@@ -691,6 +660,15 @@ export const OpportunitiesView: React.FC = () => {
         }}
         onConfirm={handleConfirmLoss}
         opportunityTitle={oppForLoss?.projectName || oppForLoss?.title || ''}
+      />
+
+      <ConfirmDeleteModal
+        open={deleteConfirm.open}
+        itemName={deleteConfirm.pending?.label}
+        message="Cette action est irréversible. Voulez-vous vraiment supprimer cet élément ?"
+        loading={deleteConfirm.loading}
+        onCancel={deleteConfirm.cancel}
+        onConfirm={confirmDeleteOpportunity}
       />
     </div>
   );

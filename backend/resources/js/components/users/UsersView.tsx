@@ -6,6 +6,8 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { api } from '../../services/api';
 import { paths } from '../../routing/paths';
 import { Plus, Trash2, Edit3, Mail, Phone, X } from 'lucide-react';
+import { ConfirmDeleteModal } from '../ui';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
 
 export const UsersView: React.FC = () => {
   const { users, createUser, updateUser, deleteUser, currentUser, showToast } = useApp();
@@ -25,6 +27,7 @@ export const UsersView: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [roleId, setRoleId] = useState<number | ''>('');
   const [password, setPassword] = useState('');
+  const deleteConfirm = useConfirmDelete();
 
   useEffect(() => {
     api.getRoles().then(data => setRoles(data.roles)).catch(() => undefined);
@@ -98,6 +101,16 @@ export const UsersView: React.FC = () => {
     }
   };
 
+  const handleDelete = (user: User) => {
+    deleteConfirm.requestDelete(user.id, user.name);
+  };
+
+  const confirmDeleteUser = async () => {
+    await deleteConfirm.runConfirm(async pending => {
+      await deleteUser(pending.id);
+    });
+  };
+
   return (
     <div className="p-6 sm:p-8 max-w-5xl mx-auto space-y-6">
       <div className="bg-white dark:bg-[#111827] border border-[#E8E5DE] dark:border-zinc-800 rounded-[16px] p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -142,7 +155,7 @@ export const UsersView: React.FC = () => {
                   </button>
                   {hasPermission('users.delete') && (
                     <button
-                      onClick={() => confirm(`Supprimer ${user.name} ?`) && deleteUser(user.id)}
+                      onClick={() => handleDelete(user)}
                       className="p-1.5 text-[#7A7A7A] hover:text-rose-600 rounded-[8px] cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -197,6 +210,15 @@ export const UsersView: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={deleteConfirm.open}
+        itemName={deleteConfirm.pending?.label}
+        message="Cette action est irréversible. Voulez-vous vraiment supprimer cet élément ?"
+        loading={deleteConfirm.loading}
+        onCancel={deleteConfirm.cancel}
+        onConfirm={confirmDeleteUser}
+      />
     </div>
   );
 };

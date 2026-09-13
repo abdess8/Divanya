@@ -19,8 +19,8 @@ import {
   ZoomOut,
   Layers,
   Eye,
-  MessageCircle,
 } from 'lucide-react';
+import { WhatsAppButton, WhatsAppIcon } from '../ui';
 
 export const QuotationPreviewModal: React.FC = () => {
   const {
@@ -183,16 +183,16 @@ export const QuotationPreviewModal: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {isDirectrice && (
             <button
               onClick={() => {
                 closePreview();
                 openBuilder(activeQuotationForPreview);
               }}
-              className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="py-2 px-3 bg-[#C9A44A] hover:bg-[#B08F4A] text-white text-xs font-bold uppercase tracking-wider rounded-[11px] flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Edit3 className="w-3.5 h-3.5 text-[#C9A44A]" />
+              <Edit3 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Modifier</span>
             </button>
           )}
@@ -203,26 +203,23 @@ export const QuotationPreviewModal: React.FC = () => {
             className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
             <Eye className="w-3.5 h-3.5 text-[#C9A44A]" />
-            <span className="hidden sm:inline">{busy === 'preview' ? 'Ouverture...' : 'Aperçu'}</span>
-          </button>
-
-          <button
-            onClick={handleWhatsAppShare}
-            disabled={busy !== null}
-            className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
-            <span className="hidden sm:inline">Partager</span>
+            <span className="hidden sm:inline">{busy === 'preview' ? 'Ouverture...' : 'Aperçu Devis'}</span>
           </button>
 
           <button
             onClick={handleDownloadPDF}
             disabled={busy !== null}
-            className="btn-gold-cta py-2 px-4 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
-            <Download className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>{busy === 'download' ? 'Génération...' : 'Télécharger'}</span>
+            <Download className="w-3.5 h-3.5 text-[#C9A44A]" />
+            <span className="hidden sm:inline">{busy === 'download' ? 'Génération...' : 'Télécharger'}</span>
           </button>
+
+          <WhatsAppButton
+            busy={busy === 'share'}
+            disabled={busy !== null && busy !== 'share'}
+            onClick={handleWhatsAppShare}
+          />
         </div>
       </div>
 
@@ -246,7 +243,7 @@ export const QuotationPreviewModal: React.FC = () => {
         <div className="fixed inset-0 z-60 bg-[#2E2A25]/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#FFFFFF] border border-[#E9DFCE] rounded-[16px] p-6 max-w-lg w-full shadow-2xl relative space-y-4">
             <h3 className="text-sm font-semibold text-[#2E2A25] tracking-wide uppercase flex items-center gap-2">
-              <MessageCircle className="w-4 h-4 text-[#25D366]" />
+              <WhatsAppIcon className="w-4 h-4 text-[#25D366]" />
               <span>Partager via WhatsApp</span>
             </h3>
             <p className="text-xs text-[#8B8172] font-normal leading-relaxed">

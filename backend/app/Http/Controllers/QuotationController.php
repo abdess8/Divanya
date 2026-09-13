@@ -217,6 +217,7 @@ class QuotationController extends Controller
             ."Montant TTC : {$total}\n"
             ."Validité : {$validity} jours\n\n"
             ."Consulter et répondre au devis :\n{$publicUrl}\n\n"
+            ."Vous pourrez accepter ou refuser la proposition directement depuis cette page.\n\n"
             ."Cordialement,\nDIVANYA\nShowroom Casablanca";
 
         $whatsappUrl = $phone

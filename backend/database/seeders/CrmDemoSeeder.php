@@ -120,16 +120,16 @@ class CrmDemoSeeder extends Seeder
             ['act-1', 'opp-1', 'devis', 'Devis DEV-2026-0008 créé', 'Proposition commerciale A4 3 pages éditée et remise au client.', 'Yassine Mansouri', "Aujourd'hui — 14:32"],
             ['act-2', 'opp-1', 'appel', 'Client contacté par téléphone', 'Confirmation de rendez-vous pour la présentation des échantillons tissus.', 'Yassine Mansouri', 'Hier — 16:10'],
             ['act-3', 'opp-1', 'statut', 'Opportunité créée', 'Projet enregistré suite à la visite de M. Mehdi Kabbaj au showroom.', 'Yassine Mansouri', '01 sept. — 11:45'],
-            ['act-4', 'opp-1', 'note', 'Client ajouté', 'Fiche société Kabbaj Architecture & Design créée.', 'Salma Benjelloun', '30 août — 09:20'],
+            ['act-4', 'opp-1', 'note', 'Client ajouté', 'Fiche société Kabbaj Architecture & Design créée.', 'Maria Tber', '30 août — 09:20'],
             ['act-5', 'opp-2', 'reunion', 'Réunion de négociation', "Échange avec la directrice des achats sur les conditions de garantie et d'entretien.", 'Yassine Mansouri', 'Hier — 11:00'],
             ['act-6', 'opp-2', 'email', 'Envoi de la proposition tarifaire ajustée', 'Transmission du devis actualisé par email.', 'Yassine Mansouri', '02 sept. — 15:30'],
             ['act-7', 'opp-3', 'whatsapp', 'Échange WhatsApp avec M. El Amrani', 'Envoi des photos de réalisation similaires pour le lustre suspendu.', 'Kenza Alami', '02 sept. — 18:20'],
             ['act-8', 'opp-3', 'statut', 'Passé en devis à préparer', 'Métrés confirmés avec le client.', 'Kenza Alami', '01 sept. — 14:00'],
-            ['act-9', 'opp-4', 'statut', 'Affaire conclue (Gagné)', "Contrat d'ameublement finalisé et acompte 50% reçu.", 'Salma Benjelloun', '30 août — 17:00'],
+            ['act-9', 'opp-4', 'statut', 'Affaire conclue (Gagné)', "Contrat d'ameublement finalisé et acompte 50% reçu.", 'Maria Tber', '30 août — 17:00'],
             ['act-10', 'opp-5', 'appel', 'Appel préparatoire', 'Calage des dimensions du grand salon traversant.', 'Yassine Mansouri', '03 sept. — 10:15'],
             ['act-11', 'opp-6', 'statut', 'Nouveau contact qualifié', 'Demande de catalogue professionnel et grille tarifaire.', 'Kenza Alami', '03 sept. — 16:45'],
             ['act-12', 'opp-7', 'note', 'Visite showroom enregistrée', 'Fiche contact complétée avec souhaits de coloris.', 'Yassine Mansouri', '02 sept. — 17:00'],
-            ['act-13', 'opp-8', 'statut', 'Opportunité marquée comme Perdue', 'Motif : Délai de confection trop court pour nos standards de qualité.', 'Salma Benjelloun', '28 juil. — 15:20'],
+            ['act-13', 'opp-8', 'statut', 'Opportunité marquée comme Perdue', 'Motif : Délai de confection trop court pour nos standards de qualité.', 'Maria Tber', '28 juil. — 15:20'],
         ];
 
         foreach ($activities as [$id, $opportunityId, $type, $title, $description, $user, $date]) {
@@ -237,10 +237,10 @@ class CrmDemoSeeder extends Seeder
     private function seedAuditLogs(): void
     {
         foreach ([
-            ['log-1', 'usr-1', 'Salma Benjelloun', 'superadmin', 'Génération de devis', 'Devis', 'DEV-2025-0458', 'Kabbaj Architecture & Design (43 200,00 MAD)', '2025-05-25 10:30:12', '196.200.174.42 (Casablanca)'],
-            ['log-2', 'usr-1', 'Salma Benjelloun', 'superadmin', 'Lien public activé', 'Lien de partage', 'DEV-2025-0458', '/quote/public/d8f92a7e9301bc42e61', '2025-05-25 10:35:04', '196.200.174.42 (Casablanca)'],
+            ['log-1', 'usr-1', 'Maria Tber', 'superadmin', 'Génération de devis', 'Devis', 'DEV-2025-0458', 'Kabbaj Architecture & Design (43 200,00 MAD)', '2025-05-25 10:30:12', '196.200.174.42 (Casablanca)'],
+            ['log-2', 'usr-1', 'Maria Tber', 'superadmin', 'Lien public activé', 'Lien de partage', 'DEV-2025-0458', '/quote/public/d8f92a7e9301bc42e61', '2025-05-25 10:35:04', '196.200.174.42 (Casablanca)'],
             ['log-3', 'usr-2', 'Yassine Mansouri', 'sales', 'Consultation devis', 'Devis', 'DEV-2025-0458', 'Consultation aperçu 3 pages', '2025-05-25 14:12:30', '105.158.22.18 (Casablanca)'],
-            ['log-4', 'usr-1', 'Salma Benjelloun', 'superadmin', 'Création produit', 'Produit', 'DIV-OFF-008', 'BUREAU DIRECTION EXECUTIVE PRESTIGE', '2025-03-12 16:45:00', '196.200.174.42 (Casablanca)'],
+            ['log-4', 'usr-1', 'Maria Tber', 'superadmin', 'Création produit', 'Produit', 'DIV-OFF-008', 'BUREAU DIRECTION EXECUTIVE PRESTIGE', '2025-03-12 16:45:00', '196.200.174.42 (Casablanca)'],
         ] as [$id, $userId, $userName, $userRole, $action, $entity, $entityId, $entityLabel, $timestamp, $ip]) {
             AuditLog::query()->create([
                 'id' => $id,

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { ClientType, Customer } from '../../types';
-import { AppButton, EmptyState, PageHeader, AppBadge } from '../ui';
+import { AppButton, EmptyState, PageHeader, AppBadge, ConfirmDeleteModal } from '../ui';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
 import {
   Users,
   Search,
@@ -88,6 +89,7 @@ export const CustomersView: React.FC = () => {
   const [ice, setIce] = useState('');
   const [if_num, setIfNum] = useState('');
   const [clientType, setClientType] = useState<ClientType>('Entreprise');
+  const deleteConfirm = useConfirmDelete();
 
   const cities = useMemo(() => {
     const set = new Set(customers.map(c => c.city).filter(Boolean));
@@ -171,15 +173,15 @@ export const CustomersView: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
+  const handleDelete = (id: string, name: string) => {
     setMenuOpenId(null);
-    if (!confirm(`Supprimer le client « ${name} » ?`)) return;
-    try {
-      await deleteCustomer(id);
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Erreur suppression';
-      showToast(message, 'error');
-    }
+    deleteConfirm.requestDelete(id, name);
+  };
+
+  const confirmDeleteCustomer = async () => {
+    await deleteConfirm.runConfirm(async pending => {
+      await deleteCustomer(pending.id);
+    });
   };
 
   return (
@@ -575,6 +577,15 @@ export const CustomersView: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={deleteConfirm.open}
+        itemName={deleteConfirm.pending?.label}
+        message="Cette action est irréversible. Voulez-vous vraiment supprimer cet élément ?"
+        loading={deleteConfirm.loading}
+        onCancel={deleteConfirm.cancel}
+        onConfirm={confirmDeleteCustomer}
+      />
     </div>
   );
 };

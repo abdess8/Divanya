@@ -70,6 +70,30 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Public quotation: natural document scroll (not nested app-shell scroll) */
+  html.public-quote-page,
+  body.public-quote-page {
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  .public-quote-document {
+    width: 100%;
+  }
+
+  @media (max-width: 860px) {
+    .public-quote-document {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .public-quote-document #quotation-luxury-container {
+      transform-origin: top center;
+    }
+  }
+
   body.dark,
   html.dark body {
     background-color: #0d0f12;

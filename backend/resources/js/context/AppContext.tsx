@@ -394,7 +394,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     await withErrorToast(async () => {
       await api.deleteProduct(id);
       setProducts(prev => prev.filter(p => p.id !== id));
-      showToast('Produit supprimé du catalogue');
+      showToast('Produit supprimé avec succès.');
     });
   };
 
@@ -424,7 +424,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     await withErrorToast(async () => {
       await api.deleteCustomer(id);
       setCustomers(prev => prev.filter(c => c.id !== id));
-      showToast('Client supprimé');
+      showToast('Client supprimé avec succès.');
     });
   };
 
@@ -447,7 +447,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     await withErrorToast(async () => {
       await api.deleteOpportunity(id);
       setOpportunities(prev => prev.filter(o => o.id !== id));
-      showToast('Opportunité supprimée');
+      showToast('Opportunité supprimée avec succès.');
     });
   };
 
@@ -498,7 +498,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     await withErrorToast(async () => {
       await api.deleteQuotation(id);
       setQuotations(prev => prev.filter(q => q.id !== id));
-      showToast('Devis supprimé');
+      showToast('Devis supprimé avec succès.');
     });
   };
 
@@ -539,7 +539,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     await withErrorToast(async () => {
       await api.deleteUser(id);
       setUsers(prev => prev.filter(u => u.id !== id));
-      showToast('Utilisateur supprimé');
+      showToast('Utilisateur supprimé avec succès.');
     });
   };
 
@@ -593,7 +593,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         customerId: cust.id,
         customer: cust,
         commercialId: prefilledOpportunity?.commercialId || currentUser?.id || 'usr-1',
-        commercialName: prefilledOpportunity?.commercialName || currentUser?.name || 'Salma Benjelloun',
+        commercialName: prefilledOpportunity?.commercialName || currentUser?.name || 'Maria Tber',
         opportunityId: prefilledOpportunity?.id,
         projectTitle: prefilledOpportunity?.title || '',
         deliveryLocation: 'Casablanca, Maroc',

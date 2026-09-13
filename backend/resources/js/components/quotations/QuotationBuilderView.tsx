@@ -35,7 +35,7 @@ import {
   ShieldCheck,
   X,
   Copy,
-  MessageCircle,
+  Save,
 } from 'lucide-react';
 import {
   downloadQuotationPdf,
@@ -43,6 +43,7 @@ import {
   openQuotationPdfPreview,
 } from '../../lib/quotationPdf';
 import { api } from '../../services/api';
+import { WhatsAppButton } from '../ui';
 
 export const QuotationBuilderView: React.FC = () => {
   const {
@@ -66,6 +67,7 @@ export const QuotationBuilderView: React.FC = () => {
   // Workflow steps: 1: Client, 2: Articles, 3: Livraison & Conditions, 4: Aperçu
   const [currentStep, setCurrentStep] = useState<number>(locationState?.restoreStep || 1);
   const [pdfBusy, setPdfBusy] = useState<'preview' | 'download' | 'share' | null>(null);
+  const [saveBusy, setSaveBusy] = useState(false);
 
   // Saved quotation object for step 4
   const [lastSavedQuotation, setLastSavedQuotation] = useState<Quotation | null>(editingQuotation || null);
@@ -318,6 +320,8 @@ export const QuotationBuilderView: React.FC = () => {
     silent: boolean = false,
     options?: { restoreStep?: number }
   ): Promise<Quotation | null> => {
+    if (saveBusy) return null;
+
     const customer = customers.find(c => c.id === selectedCustomerId) || customers[0];
     if (!customer) {
       showToast('Veuillez sélectionner un client', 'error');
@@ -361,14 +365,15 @@ export const QuotationBuilderView: React.FC = () => {
       visualMode,
     };
 
+    setSaveBusy(true);
     try {
       let savedQuote: Quotation;
       if (editingQuotation && editingQuotation.id) {
         savedQuote = await updateQuotation(editingQuotation.id, quoteData);
-        if (!silent) showToast('Devis mis à jour avec succès');
+        if (!silent) showToast('Devis sauvegardé.');
       } else {
         savedQuote = await createQuotation(quoteData);
-        if (!silent) showToast('Nouveau devis créé avec succès');
+        if (!silent) showToast('Devis sauvegardé.');
         prepareBuilder(savedQuote);
         navigate(paths.quotationEdit(savedQuote.quotationNumber), {
           replace: true,
@@ -381,6 +386,8 @@ export const QuotationBuilderView: React.FC = () => {
     } catch (e: any) {
       showToast(e.message || 'Erreur lors de l\'enregistrement du devis', 'error');
       return null;
+    } finally {
+      setSaveBusy(false);
     }
   };
 
@@ -448,37 +455,59 @@ export const QuotationBuilderView: React.FC = () => {
     <div className="h-full w-full bg-[#050505] text-white flex flex-col overflow-y-auto">
       {/* Top Header Bar */}
       <div className="no-print bg-[#0a0a0a] border-b border-zinc-800 px-6 sm:px-10 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sticky top-0 z-40 shadow-xl shrink-0">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 min-w-0">
           <button
             onClick={closeBuilder}
-            className="p-2 border border-zinc-800 rounded-none text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors cursor-pointer"
+            className="p-2 border border-zinc-800 rounded-none text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors cursor-pointer shrink-0"
             title="Quitter le concepteur"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div>
-            <h2 className="text-sm sm:text-base font-light text-white tracking-wide uppercase flex items-center gap-2">
-              <span>{editingQuotation?.id ? `Modifier ${editingQuotation.quotationNumber}` : 'Nouveau Devis Commercial'}</span>
-              <span className="text-[10px] font-mono tracking-wider uppercase text-[#C9A227] bg-[#C9A227]/10 px-2 py-0.5 border border-[#C9A227]/30">
-                A4 Prestige • 3 Pages
-              </span>
-            </h2>
-            <p className="text-xs text-zinc-400 font-light">
-              GROUPE DIVANYA LUXURY • Showroom Casablanca
-            </p>
+          <div className="min-w-0">
+            {currentStep === 4 ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                    Proposition Commerciale Prête
+                  </span>
+                  <span className="font-mono text-xs font-bold text-[#C9A227] bg-[#C9A227]/10 border border-[#C9A227]/30 px-2 py-0.5">
+                    {previewQuotation.quotationNumber}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400 font-light mt-1 truncate">
+                  Format A4 Prestige • Prêt pour signature client
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-sm sm:text-base font-light text-white tracking-wide uppercase flex flex-wrap items-center gap-2">
+                  <span>{editingQuotation?.id ? `Modifier ${editingQuotation.quotationNumber}` : 'Nouveau Devis Commercial'}</span>
+                  <span className="text-[10px] font-mono tracking-wider uppercase text-[#C9A227] bg-[#C9A227]/10 px-2 py-0.5 border border-[#C9A227]/30">
+                    A4 Prestige • 3 Pages
+                  </span>
+                </h2>
+                <p className="text-xs text-zinc-400 font-light">
+                  GROUPE DIVANYA LUXURY • Showroom Casablanca
+                </p>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
           <button
             onClick={() => handleSave(false)}
-            className="py-2 px-4 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-semibold uppercase tracking-wider rounded-none border border-zinc-800 transition-colors cursor-pointer"
+            disabled={saveBusy}
+            className="py-2 px-4 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-semibold uppercase tracking-wider rounded-none border border-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
           >
-            Sauvegarder
+            <Save className="w-3.5 h-3.5" />
+            {saveBusy ? 'Sauvegarde...' : 'Sauvegarder'}
           </button>
           <button
             onClick={handleGoToStep4}
-            className="py-2 px-4 bg-[#C9A227] hover:bg-white text-black text-xs font-bold uppercase tracking-widest rounded-none shadow-none flex items-center gap-1.5 transition-colors cursor-pointer"
+            disabled={saveBusy}
+            className="py-2 px-4 bg-[#C9A227] hover:bg-white text-black text-xs font-bold uppercase tracking-widest rounded-none shadow-none flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
             <Eye className="w-3.5 h-3.5 text-black stroke-[2.5]" />
             <span>Aperçu Devis</span>
@@ -1405,34 +1434,14 @@ export const QuotationBuilderView: React.FC = () => {
         {currentStep === 4 && (
           <div className="space-y-6">
             {/* Top Interactive Actions Toolbar for Step 4 */}
-            <div className="no-print bg-[#0a0a0a] border border-zinc-800 p-4 flex flex-col xl:flex-row items-center justify-between gap-4 sticky top-16 z-30 shadow-xl">
-              {/* Left: Quick Jump / Status */}
-              <div className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-white uppercase tracking-wider">
-                      Proposition Commerciale Prête
-                    </span>
-                    <span className="font-mono text-xs font-bold text-[#C9A227] bg-[#C9A227]/10 border border-[#C9A227]/30 px-2 py-0.5">
-                      {previewQuotation.quotationNumber}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-400 font-light">
-                    Format A4 Prestige (Exactement 2 Pages) • Prêt pour signature client
-                  </p>
-                </div>
-              </div>
-
-              {/* Right: Actions */}
-              <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto justify-end">
+            <div className="no-print bg-[#0a0a0a] border border-zinc-800 p-3 sm:p-4 flex flex-wrap items-center justify-end gap-2 sm:gap-3 sticky top-16 z-30 shadow-xl">
                 {/* Modifier */}
                 <button
                   type="button"
                   onClick={() => setCurrentStep(2)}
-                  className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="py-2 px-3.5 bg-[#C9A227] hover:bg-white text-black text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Edit3 className="w-3.5 h-3.5 text-[#C9A227]" />
+                  <Edit3 className="w-3.5 h-3.5" />
                   <span>Modifier</span>
                 </button>
 
@@ -1461,7 +1470,7 @@ export const QuotationBuilderView: React.FC = () => {
                   title="Ouvrir le PDF dans un nouvel onglet"
                 >
                   <Eye className="w-3.5 h-3.5 text-[#C9A227]" />
-                  <span>{pdfBusy === 'preview' ? 'Ouverture...' : 'Aperçu'}</span>
+                  <span>{pdfBusy === 'preview' ? 'Ouverture...' : 'Aperçu Devis'}</span>
                 </button>
 
                 {/* Télécharger PDF */}
@@ -1490,9 +1499,10 @@ export const QuotationBuilderView: React.FC = () => {
                 </button>
 
                 {/* Partager WhatsApp */}
-                <button
-                  type="button"
-                  disabled={pdfBusy !== null}
+                <WhatsAppButton
+                  busy={pdfBusy === 'share'}
+                  disabled={pdfBusy !== null && pdfBusy !== 'share'}
+                  className="rounded-none tracking-widest"
                   onClick={async () => {
                     if (!isPersistedQuotation(previewQuotation)) {
                       showToast('Enregistrez le devis avant de le partager.', 'error');
@@ -1511,12 +1521,7 @@ export const QuotationBuilderView: React.FC = () => {
                       setPdfBusy(null);
                     }
                   }}
-                  className="py-2 px-4 bg-[#25D366] hover:bg-[#1ebe57] text-white text-xs font-bold uppercase tracking-widest flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>{pdfBusy === 'share' ? 'Partage...' : 'Partager'}</span>
-                </button>
-              </div>
+                />
             </div>
 
             {/* DIRECT 2-PAGE VIEW CONTAINER */}

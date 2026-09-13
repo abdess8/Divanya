@@ -23,7 +23,6 @@ import {
   Trash2,
   Edit2,
   Copy,
-  Archive,
   ChevronRight,
   Package,
 } from 'lucide-react';
@@ -50,7 +49,6 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
     updateOpportunity,
     addOpportunityActivity,
     duplicateOpportunity,
-    archiveOpportunity,
     openBuilder,
     openPreview,
     showToast,
@@ -155,15 +153,6 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
     }
   };
 
-  const handleToggleArchive = async () => {
-    try {
-      await archiveOpportunity(opportunity.id);
-      onClose();
-    } catch (err: any) {
-      showToast(err.message || 'Erreur archivage', 'error');
-    }
-  };
-
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end animate-in fade-in duration-150">
       <div className="w-full max-w-4xl bg-white dark:bg-[#111827] h-full shadow-2xl flex flex-col border-l border-[#E8E5DE] dark:border-zinc-800 animate-in slide-in-from-right duration-200">
@@ -235,13 +224,6 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                     title="Dupliquer l'opportunité"
                   >
                     <Copy className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={handleToggleArchive}
-                    className="p-2 rounded-[10px] border border-[#E8E5DE] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-[#7A7A7A] hover:text-[#171717] dark:hover:text-white cursor-pointer"
-                    title={opportunity.archived ? 'Désarchiver' : 'Archiver'}
-                  >
-                    <Archive className="w-4 h-4" />
                   </button>
                 </>
               )}

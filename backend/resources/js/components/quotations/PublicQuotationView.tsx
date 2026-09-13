@@ -14,7 +14,6 @@ import {
   MapPin,
   ArrowLeft,
   XCircle,
-  Eye,
 } from 'lucide-react';
 
 interface PublicQuotationViewProps {
@@ -47,6 +46,23 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
     };
     loadQuote();
   }, [token]);
+
+  // Natural document scroll (body must not be overflow:hidden — see app.blade.php).
+  useEffect(() => {
+    const html = document.documentElement;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    html.style.overflow = '';
+    document.body.style.overflow = '';
+    html.classList.add('public-quote-page');
+    document.body.classList.add('public-quote-page');
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      html.classList.remove('public-quote-page');
+      document.body.classList.remove('public-quote-page');
+    };
+  }, []);
 
   if (loading) {
     return (
@@ -91,12 +107,7 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
     setTimeout(() => setBusy(null), 800);
   };
 
-  const handlePreviewPdf = () => {
-    window.open(publicQuotationPdfUrl(token, 'inline'), '_blank', 'noopener,noreferrer');
-  };
-
   const handleAccept = async () => {
-    if (!window.confirm('Êtes-vous sûr de vouloir accepter ce devis ?')) return;
     try {
       setBusy('accept');
       const res = await api.acceptPublicQuotation(token);
@@ -116,6 +127,10 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
     } finally {
       setBusy(null);
     }
+  };
+
+  const handleQuit = () => {
+    window.location.href = 'https://divanya.ma/';
   };
 
   const handleReject = async () => {
@@ -153,17 +168,17 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
 
   return (
     <div className="min-h-screen bg-[#FAF8F1] text-[#2E2A25] flex flex-col">
-      <header className="no-print bg-[#FFFFFF] border-b border-[#E9DFCE] px-6 py-4 sticky top-0 z-40 shadow-xs">
-        <div className="max-w-7xl mx-auto flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+      <header className="no-print bg-[#FFFFFF] border-b border-[#E9DFCE] px-4 sm:px-6 py-4 sticky top-0 z-40 shadow-xs">
+        <div className="max-w-7xl mx-auto flex flex-col gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <DivanyaLogo size="sm" />
-              <div className="hidden md:block h-6 w-px bg-[#E9DFCE]" />
-              <div>
+              <div className="hidden md:block h-6 w-px bg-[#E9DFCE] shrink-0" />
+              <div className="min-w-0">
                 <p className="text-xs font-bold text-[#2E2A25] uppercase tracking-wider">
                   Votre proposition commerciale
                 </p>
-                <p className="text-xs text-[#8B8172] font-medium">
+                <p className="text-xs text-[#8B8172] font-medium truncate">
                   Réf : <span className="text-[#C9A44A] font-mono font-bold">{quotation.quotationNumber}</span>
                   {' • '}
                   {formatMAD(quotation.totalTTC)}
@@ -174,23 +189,13 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              {onExit && (
-                <button
-                  onClick={onExit}
-                  className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Quitter</span>
-                </button>
-              )}
-
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={handlePreviewPdf}
+                onClick={handleQuit}
                 className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5 text-[#C9A44A]" />
-                <span>Aperçu PDF</span>
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Quitter</span>
               </button>
 
               <button
@@ -233,8 +238,8 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
         </div>
       </header>
 
-      <main className="flex-1 py-8 px-4 flex justify-center overflow-x-auto bg-[#FAF8F1]">
-        <div className="max-w-[210mm] w-full">
+      <main className="flex-1 py-6 sm:py-8 px-2 sm:px-4 bg-[#FAF8F1]">
+        <div className="mx-auto w-full max-w-[210mm] public-quote-document">
           <Quotation3PageDocument
             quotation={quotation}
             companySettings={companySettings}
