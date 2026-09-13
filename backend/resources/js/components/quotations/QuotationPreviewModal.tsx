@@ -2,11 +2,15 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { Quotation3PageDocument } from './Quotation3PageDocument';
+import { api } from '../../services/api';
+import {
+  downloadQuotationPdf,
+  openQuotationPdfPreview,
+  publicQuotationUrl,
+} from '../../lib/quotationPdf';
 import {
   ArrowLeft,
-  Printer,
   Download,
-  Share2,
   Edit3,
   Check,
   Copy,
@@ -14,6 +18,8 @@ import {
   ZoomIn,
   ZoomOut,
   Layers,
+  Eye,
+  MessageCircle,
 } from 'lucide-react';
 
 export const QuotationPreviewModal: React.FC = () => {
@@ -21,37 +27,84 @@ export const QuotationPreviewModal: React.FC = () => {
     activeQuotationForPreview,
     closePreview,
     openBuilder,
-    togglePublicLink,
     showToast,
+    companySettings,
   } = useApp();
 
   const [zoom, setZoom] = useState<number>(0.9);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [showShareModal, setShowShareModal] = useState<boolean>(false);
+  const [busy, setBusy] = useState<'preview' | 'download' | 'share' | null>(null);
+  const [shareUrl, setShareUrl] = useState<string>('');
 
   if (!activeQuotationForPreview) return null;
 
   const { hasAnyPermission } = usePermissions();
   const isDirectrice = hasAnyPermission(['quotations.update', 'quotations.update_assigned', 'quotations.public_link']);
-  const shareUrl = `${window.location.origin}${window.location.pathname}#/quote/public/${activeQuotationForPreview.publicToken}`;
 
-  const handlePrint = () => {
-    window.print();
+  const handlePreviewPdf = () => {
+    setBusy('preview');
+    try {
+      const win = openQuotationPdfPreview(activeQuotationForPreview);
+      if (!win) showToast('Autorisez les pop-ups pour ouvrir l’aperçu PDF.', 'error');
+    } finally {
+      setBusy(null);
+    }
   };
 
-  const handleDownloadPDF = () => {
-    // Standard professional browser print-to-PDF flow
-    window.print();
+  const handleDownloadPDF = async () => {
+    try {
+      setBusy('download');
+      await downloadQuotationPdf(activeQuotationForPreview);
+    } catch {
+      showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const prepareShare = async () => {
+    try {
+      setBusy('share');
+      const payload = await api.shareQuotation(activeQuotationForPreview.id);
+      setShareUrl(payload.publicUrl);
+      setShowShareModal(true);
+      return payload;
+    } catch (e: any) {
+      showToast(e?.message || 'Impossible de préparer le partage WhatsApp.', 'error');
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleWhatsAppShare = async () => {
+    const payload = await prepareShare();
+    if (!payload) return;
+    if (!payload.phoneValid) {
+      showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
+    }
+    window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleCopyShareLink = async () => {
+    const url = shareUrl || publicQuotationUrl(activeQuotationForPreview.publicToken);
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      if (!shareUrl) {
+        const payload = await prepareShare();
+        if (payload) {
+          await navigator.clipboard.writeText(payload.publicUrl);
+        } else {
+          await navigator.clipboard.writeText(url);
+        }
+      } else {
+        await navigator.clipboard.writeText(url);
+      }
       setCopiedLink(true);
       showToast('Lien public copié dans le presse-papier !');
       setTimeout(() => setCopiedLink(false), 3000);
     } catch {
-      showToast('Lien généré : ' + shareUrl);
+      showToast('Lien généré : ' + url);
     }
   };
 
@@ -64,9 +117,7 @@ export const QuotationPreviewModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 bg-[#2E2A25]/85 backdrop-blur-md flex flex-col overflow-hidden">
-      {/* Top action toolbar (Hidden in Print) */}
       <div className="no-print h-16 bg-[#FFFFFF] border-b border-[#E9DFCE] px-6 flex items-center justify-between shrink-0 shadow-sm">
-        {/* Left: Back and Quote Title */}
         <div className="flex items-center gap-4">
           <button
             onClick={closePreview}
@@ -82,7 +133,7 @@ export const QuotationPreviewModal: React.FC = () => {
             <span className="text-sm font-semibold text-[#2E2A25] tracking-wide flex items-center gap-2">
               <span className="font-mono font-bold text-[#C9A44A]">{activeQuotationForPreview.quotationNumber}</span>
               <span className="text-[10px] font-mono tracking-wider text-[#8B8172] bg-[#FAF8F1] px-2 py-0.5 rounded-[6px] border border-[#E9DFCE]">
-                A4 Prestige • 2 Pages
+                A4 Prestige • PDF
               </span>
             </span>
             <p className="text-xs text-[#8B8172] font-medium truncate max-w-xs sm:max-w-md">
@@ -91,9 +142,7 @@ export const QuotationPreviewModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Center: Page Jump Navigation & Zoom */}
         <div className="flex items-center gap-3">
-          {/* Page Jump Navigation & Zoom */}
           <div className="hidden lg:flex items-center gap-1.5 bg-[#FAF8F1] p-1 border border-[#E9DFCE] rounded-[11px]">
             <span className="text-[10px] uppercase tracking-wider text-[#8B8172] px-2 flex items-center gap-1 font-bold">
               <Layers className="w-3.5 h-3.5 text-[#C9A44A]" />
@@ -134,9 +183,7 @@ export const QuotationPreviewModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: Actions */}
         <div className="flex items-center gap-2.5">
-          {/* Edit (Directrice only) */}
           {isDirectrice && (
             <button
               onClick={() => {
@@ -150,36 +197,35 @@ export const QuotationPreviewModal: React.FC = () => {
             </button>
           )}
 
-          {/* Share */}
           <button
-            onClick={() => setShowShareModal(true)}
-            className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
+            onClick={handlePreviewPdf}
+            disabled={busy !== null}
+            className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
-            <Share2 className="w-3.5 h-3.5 text-[#C9A44A]" />
+            <Eye className="w-3.5 h-3.5 text-[#C9A44A]" />
+            <span className="hidden sm:inline">{busy === 'preview' ? 'Ouverture...' : 'Aperçu'}</span>
+          </button>
+
+          <button
+            onClick={handleWhatsAppShare}
+            disabled={busy !== null}
+            className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
             <span className="hidden sm:inline">Partager</span>
           </button>
 
-          {/* Print */}
-          <button
-            onClick={handlePrint}
-            className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5 text-[#C9A44A]" />
-            <span className="hidden sm:inline">Imprimer</span>
-          </button>
-
-          {/* Download PDF */}
           <button
             onClick={handleDownloadPDF}
-            className="btn-gold-cta py-2 px-4 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+            disabled={busy !== null}
+            className="btn-gold-cta py-2 px-4 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <Download className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Télécharger PDF</span>
+            <span>{busy === 'download' ? 'Génération...' : 'Télécharger'}</span>
           </button>
         </div>
       </div>
 
-      {/* Main Preview Canvas Area */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex justify-center bg-[#2E2A25]/20 select-none">
         <div
           style={{
@@ -196,23 +242,22 @@ export const QuotationPreviewModal: React.FC = () => {
         </div>
       </div>
 
-      {/* Share Modal Dialog */}
       {showShareModal && (
         <div className="fixed inset-0 z-60 bg-[#2E2A25]/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#FFFFFF] border border-[#E9DFCE] rounded-[16px] p-6 max-w-lg w-full shadow-2xl relative space-y-4">
             <h3 className="text-sm font-semibold text-[#2E2A25] tracking-wide uppercase flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-[#C9A44A]" />
-              <span>Partager le Devis Client</span>
+              <MessageCircle className="w-4 h-4 text-[#25D366]" />
+              <span>Partager via WhatsApp</span>
             </h3>
             <p className="text-xs text-[#8B8172] font-normal leading-relaxed">
-              Ce lien sécurisé permet à votre client de consulter l'intégralité du devis officiel 2 pages en ligne, de le télécharger en PDF ou de l'imprimer sans nécessiter de mot de passe.
+              Le client reçoit un lien sécurisé pour consulter le devis, télécharger le PDF, puis accepter ou refuser la proposition.
             </p>
 
             <div className="bg-[#FAF8F1] p-3 rounded-[11px] border border-[#E9DFCE] flex items-center gap-2">
               <input
                 type="text"
                 readOnly
-                value={shareUrl}
+                value={shareUrl || publicQuotationUrl(activeQuotationForPreview.publicToken)}
                 className="bg-transparent text-xs text-[#2E2A25] font-mono flex-1 outline-none"
               />
               <button
@@ -226,13 +271,13 @@ export const QuotationPreviewModal: React.FC = () => {
 
             <div className="flex items-center justify-between text-xs pt-3 border-t border-[#E9DFCE]">
               <a
-                href={shareUrl}
+                href={shareUrl || publicQuotationUrl(activeQuotationForPreview.publicToken)}
                 target="_blank"
                 rel="noreferrer"
                 className="text-[#C9A44A] hover:underline flex items-center gap-1 font-medium"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Tester la vue client dans un nouvel onglet</span>
+                <span>Tester la vue client</span>
               </a>
 
               <button

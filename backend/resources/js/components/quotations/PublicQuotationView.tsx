@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Quotation, CompanySettings } from '../../types';
-import { api } from '../../services/api';
+import { api, ApiError } from '../../services/api';
 import { Quotation3PageDocument } from './Quotation3PageDocument';
 import { DivanyaLogo } from '../brand/DivanyaLogo';
+import { publicQuotationPdfUrl } from '../../lib/quotationPdf';
+import { formatMAD, formatDateFR } from '../../lib/formatters';
 import {
-  Printer,
   Download,
   Phone,
   Mail,
@@ -12,6 +13,8 @@ import {
   Clock,
   MapPin,
   ArrowLeft,
+  XCircle,
+  Eye,
 } from 'lucide-react';
 
 interface PublicQuotationViewProps {
@@ -24,7 +27,10 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
   const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [accepted, setAccepted] = useState<boolean>(false);
+  const [busy, setBusy] = useState<'accept' | 'reject' | 'download' | null>(null);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const loadQuote = async () => {
@@ -47,7 +53,7 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
       <div className="min-h-screen bg-[#FAF8F1] flex flex-col items-center justify-center p-6 text-[#2E2A25]">
         <div className="w-10 h-10 border-2 border-[#C9A44A] border-t-transparent animate-spin mb-4 rounded-full" />
         <p className="text-xs font-semibold uppercase tracking-widest text-[#8B8172]">
-          Chargement de votre devis DIVANYA LUXURY...
+          Chargement de votre proposition commerciale...
         </p>
       </div>
     );
@@ -76,78 +82,157 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
     );
   }
 
-  const handlePrint = () => {
-    window.print();
+  const clientStatus = quotation.clientStatus || (quotation.isExpired ? 'expired' : 'open');
+  const locked = clientStatus !== 'open';
+
+  const handleDownload = () => {
+    setBusy('download');
+    window.open(publicQuotationPdfUrl(token, 'attachment'), '_blank', 'noopener,noreferrer');
+    setTimeout(() => setBusy(null), 800);
   };
 
-  const handleAcceptProposal = () => {
-    setAccepted(true);
+  const handlePreviewPdf = () => {
+    window.open(publicQuotationPdfUrl(token, 'inline'), '_blank', 'noopener,noreferrer');
   };
+
+  const handleAccept = async () => {
+    if (!window.confirm('Êtes-vous sûr de vouloir accepter ce devis ?')) return;
+    try {
+      setBusy('accept');
+      const res = await api.acceptPublicQuotation(token);
+      setQuotation(res.quotation);
+      setActionMessage('Devis accepté');
+    } catch (err: any) {
+      const msg = err instanceof ApiError ? err.message : err?.message;
+      setActionMessage(msg || 'Impossible d’accepter ce devis.');
+      if (err?.status === 409 || err?.status === 422) {
+        try {
+          const data = await api.getPublicQuotation(token);
+          setQuotation(data.quotation);
+        } catch {
+          /* ignore */
+        }
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleReject = async () => {
+    try {
+      setBusy('reject');
+      const res = await api.rejectPublicQuotation(token, rejectReason.trim() || undefined);
+      setQuotation(res.quotation);
+      setShowRejectModal(false);
+      setActionMessage('Devis refusé');
+    } catch (err: any) {
+      const msg = err instanceof ApiError ? err.message : err?.message;
+      setActionMessage(msg || 'Impossible de refuser ce devis.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const statusBanner =
+    clientStatus === 'accepted' ? (
+      <div className="py-2 px-4 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold rounded-[11px] flex items-center gap-1.5">
+        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+        <span className="uppercase tracking-wider">Devis accepté</span>
+      </div>
+    ) : clientStatus === 'rejected' ? (
+      <div className="py-2 px-4 bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold rounded-[11px] flex items-center gap-1.5">
+        <XCircle className="w-4 h-4 text-rose-600" />
+        <span className="uppercase tracking-wider">Devis refusé</span>
+      </div>
+    ) : clientStatus === 'expired' ? (
+      <div className="py-2 px-4 bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold rounded-[11px] flex items-center gap-1.5">
+        <Clock className="w-4 h-4 text-amber-600" />
+        <span className="uppercase tracking-wider">Devis expiré</span>
+      </div>
+    ) : null;
 
   return (
     <div className="min-h-screen bg-[#FAF8F1] text-[#2E2A25] flex flex-col">
-      {/* Top Banner for Customer Portal (Hidden on print) */}
       <header className="no-print bg-[#FFFFFF] border-b border-[#E9DFCE] px-6 py-4 sticky top-0 z-40 shadow-xs">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <DivanyaLogo size="sm" />
-            <div className="hidden md:block h-6 w-px bg-[#E9DFCE]" />
-            <div>
-              <p className="text-xs font-bold text-[#2E2A25] uppercase tracking-wider">
-                Espace Consultation Devis Client
-              </p>
-              <p className="text-xs text-[#8B8172] font-medium">
-                Réf : <span className="text-[#C9A44A] font-mono font-bold">{quotation.quotationNumber}</span> • Client : {quotation.customer.companyName}
-              </p>
+        <div className="max-w-7xl mx-auto flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <DivanyaLogo size="sm" />
+              <div className="hidden md:block h-6 w-px bg-[#E9DFCE]" />
+              <div>
+                <p className="text-xs font-bold text-[#2E2A25] uppercase tracking-wider">
+                  Votre proposition commerciale
+                </p>
+                <p className="text-xs text-[#8B8172] font-medium">
+                  Réf : <span className="text-[#C9A44A] font-mono font-bold">{quotation.quotationNumber}</span>
+                  {' • '}
+                  {formatMAD(quotation.totalTTC)}
+                  {' • '}
+                  Validité {quotation.validityDays} jours
+                  {quotation.date ? ` • ${formatDateFR(quotation.date)}` : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {onExit && (
+                <button
+                  onClick={onExit}
+                  className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Quitter</span>
+                </button>
+              )}
+
+              <button
+                onClick={handlePreviewPdf}
+                className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5 text-[#C9A44A]" />
+                <span>Aperçu PDF</span>
+              </button>
+
+              <button
+                onClick={handleDownload}
+                disabled={busy === 'download'}
+                className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5 text-[#C9A44A]" />
+                <span>{busy === 'download' ? 'Génération...' : 'Télécharger le devis'}</span>
+              </button>
+
+              {statusBanner}
+
+              {!locked && (
+                <>
+                  <button
+                    onClick={handleAccept}
+                    disabled={busy !== null}
+                    className="btn-gold-cta py-2 px-4 text-xs font-bold uppercase tracking-widest flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{busy === 'accept' ? 'Confirmation...' : 'Accepter le devis'}</span>
+                  </button>
+                  <button
+                    onClick={() => setShowRejectModal(true)}
+                    disabled={busy !== null}
+                    className="py-2 px-4 bg-white border border-rose-300 text-rose-700 text-xs font-bold uppercase tracking-widest rounded-[11px] flex items-center gap-1.5 cursor-pointer hover:bg-rose-50 disabled:opacity-60"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Refuser le devis</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {onExit && (
-              <button
-                onClick={onExit}
-                className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Quitter</span>
-              </button>
-            )}
-
-            <button
-              onClick={handlePrint}
-              className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#C9A44A]" />
-              <span>Imprimer</span>
-            </button>
-
-            <button
-              onClick={handlePrint}
-              className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5 text-[#C9A44A]" />
-              <span>Télécharger</span>
-            </button>
-
-            {accepted ? (
-              <div className="py-2 px-4 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold rounded-[11px] flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span className="uppercase tracking-wider">Accord transmis au showroom</span>
-              </div>
-            ) : (
-              <button
-                onClick={handleAcceptProposal}
-                className="btn-gold-cta py-2 px-4 text-xs font-bold uppercase tracking-widest flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Valider cette proposition</span>
-              </button>
-            )}
-          </div>
+          {actionMessage && (
+            <p className="text-center text-xs font-semibold text-[#8C7A5D]">{actionMessage}</p>
+          )}
         </div>
       </header>
 
-      {/* Main Document Viewer */}
       <main className="flex-1 py-8 px-4 flex justify-center overflow-x-auto bg-[#FAF8F1]">
         <div className="max-w-[210mm] w-full">
           <Quotation3PageDocument
@@ -158,7 +243,6 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
         </div>
       </main>
 
-      {/* Customer Footer info (no print) */}
       <footer className="no-print bg-[#FFFFFF] border-t border-[#E9DFCE] py-6 px-6 text-center text-xs text-[#8B8172]">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 font-medium">
@@ -177,6 +261,39 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
           </div>
         </div>
       </footer>
+
+      {showRejectModal && (
+        <div className="fixed inset-0 z-50 bg-[#2E2A25]/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E9DFCE] rounded-[16px] p-6 max-w-md w-full space-y-4 shadow-xl">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#2E2A25]">Refuser le devis</h3>
+            <p className="text-xs text-[#8B8172]">Motif du refus (optionnel)</p>
+            <textarea
+              value={rejectReason}
+              onChange={e => setRejectReason(e.target.value)}
+              rows={4}
+              className="w-full border border-[#E9DFCE] rounded-[11px] p-3 text-xs text-[#2E2A25] outline-none focus:border-[#C9A44A]"
+              placeholder="Indiquez un motif si vous le souhaitez…"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowRejectModal(false)}
+                className="py-2 px-4 border border-[#E9DFCE] rounded-[11px] text-xs font-semibold uppercase tracking-wider cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleReject}
+                disabled={busy === 'reject'}
+                className="py-2 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-[11px] text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
+              >
+                {busy === 'reject' ? 'Confirmation...' : 'Confirmer le refus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

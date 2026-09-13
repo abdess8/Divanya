@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Role, Permission } from '../../types';
 import { api } from '../../services/api';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useApp } from '../../context/AppContext';
+import { paths } from '../../routing/paths';
 
 export const RolesView: React.FC = () => {
   const { showToast } = useApp();
   const { hasPermission } = usePermissions();
+  const navigate = useNavigate();
+  const { id } = useParams<{ id?: string }>();
+
   const [roles, setRoles] = useState<Role[]>([]);
   const [modules, setModules] = useState<Record<string, string>>({});
   const [grouped, setGrouped] = useState<Record<string, Permission[]>>({});
@@ -24,12 +29,28 @@ export const RolesView: React.FC = () => {
   useEffect(() => { load().catch(error => showToast(error.message, 'error')); }, []);
 
   const openEdit = (role: Role) => {
+    navigate(paths.roleEdit(role.id));
+  };
+
+  const closeEdit = () => {
+    setEditing(null);
+    navigate(paths.roles);
+  };
+
+  useEffect(() => {
+    if (!id) {
+      setEditing(null);
+      return;
+    }
+    if (!roles.length) return;
+    const role = roles.find(r => String(r.id) === String(id));
+    if (!role) return;
     setEditing(role);
     setName(role.name);
     const slugs = role.permissions || [];
     const ids = Object.values(grouped).flat().filter(permission => slugs.includes(permission.slug)).map(permission => permission.id);
     setSelected(ids);
-  };
+  }, [id, roles, grouped]);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -37,7 +58,7 @@ export const RolesView: React.FC = () => {
     try {
       await api.updateRole(editing.id, { name, permissions: selected });
       showToast('Rôle mis à jour');
-      setEditing(null);
+      closeEdit();
       await load();
     } catch (error: any) {
       showToast(error.message, 'error');
@@ -83,7 +104,7 @@ export const RolesView: React.FC = () => {
             </div>
           ))}
           <div className="flex gap-2">
-            <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 border rounded-[11px] text-xs">Annuler</button>
+            <button type="button" onClick={closeEdit} className="px-4 py-2 border rounded-[11px] text-xs">Annuler</button>
             <button type="submit" className="btn-gold-cta px-4 py-2 text-xs">Enregistrer</button>
           </div>
         </form>

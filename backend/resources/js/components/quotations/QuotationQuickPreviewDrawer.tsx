@@ -3,14 +3,18 @@ import { Quotation, QuotationStatus } from '../../types';
 import { formatMAD, formatDateFR, formatRelativeTime, calculateValidityDate } from '../../lib/formatters';
 import { useApp } from '../../context/AppContext';
 import { usePermissions } from '../../hooks/usePermissions';
+import { api } from '../../services/api';
+import {
+  downloadQuotationPdf,
+  openQuotationPdfPreview,
+} from '../../lib/quotationPdf';
 import {
   X,
   Eye,
   Edit3,
   Copy,
   Trash2,
-  Share2,
-  Printer,
+  MessageCircle,
   Calendar,
   Clock,
   MapPin,
@@ -23,6 +27,7 @@ import {
   ExternalLink,
   ChevronDown,
   Layers,
+  Download,
 } from 'lucide-react';
 
 interface QuotationQuickPreviewDrawerProps {
@@ -54,7 +59,7 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
   onDelete,
   onStatusChange,
 }) => {
-  const { showToast, togglePublicLink } = useApp();
+  const { showToast } = useApp();
   const { hasAnyPermission } = usePermissions();
   const isDirectrice = hasAnyPermission(['quotations.update', 'quotations.update_assigned', 'quotations.public_link']);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
@@ -72,19 +77,29 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
         .slice(0, 2)
     : 'CM';
 
-  const shareUrl = `${window.location.origin}${window.location.pathname}#/quote/public/${quotation.publicToken}`;
+  const shareUrl = `${window.location.origin}/quote/public/${quotation.publicToken}`;
 
   const handleCopyLink = async () => {
     try {
-      if (!quotation.publicLinkEnabled) {
-        await togglePublicLink(quotation.id, true);
-      }
-      await navigator.clipboard.writeText(shareUrl);
+      const payload = await api.shareQuotation(quotation.id);
+      await navigator.clipboard.writeText(payload.publicUrl);
       setCopiedLink(true);
       showToast('Lien public de consultation copié !');
       setTimeout(() => setCopiedLink(false), 2500);
     } catch {
       showToast(`Lien généré : ${shareUrl}`);
+    }
+  };
+
+  const handleWhatsApp = async () => {
+    try {
+      const payload = await api.shareQuotation(quotation.id);
+      if (!payload.phoneValid) {
+        showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
+      }
+      window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
+    } catch (e: any) {
+      showToast(e?.message || 'Erreur partage WhatsApp', 'error');
     }
   };
 
@@ -261,16 +276,34 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between text-[#7A7A7A]">
-                <span>Sous-total Fournitures HT</span>
-                <span className="font-mono font-medium text-[#171717] dark:text-white">{formatMAD(quotation.totalHT)}</span>
+                <span>Total Produits TTC</span>
+                <span className="font-mono font-medium text-[#171717] dark:text-white">
+                  {formatMAD(
+                    Number(quotation.productsTotalTTC) > 0
+                      ? Number(quotation.productsTotalTTC)
+                      : quotation.items?.reduce((acc, item) => acc + Number(item.finalPriceTTC || item.totalHT || 0), 0) || 0
+                  )}
+                </span>
               </div>
               <div className="flex justify-between text-[#7A7A7A]">
-                <span>TVA Showroom (20,00%)</span>
+                <span>TVA ({((quotation.vatRate || 0.2) * 100).toFixed(0)}%)</span>
                 <span className="font-mono font-medium text-[#171717] dark:text-white">{formatMAD(quotation.vatAmount)}</span>
               </div>
+              <div className="flex justify-between text-[#7A7A7A]">
+                <span>Frais de Livraison</span>
+                <span className="font-mono font-medium text-[#171717] dark:text-white">
+                  {quotation.deliveryIncluded ? 'INCLUS' : formatMAD(Number(quotation.deliveryFee) || 0)}
+                </span>
+              </div>
+              {(Number(quotation.discountPercent) > 0 || Number(quotation.discountAmount) > 0) && (
+                <div className="flex justify-between text-amber-700 dark:text-amber-400">
+                  <span>Remise legacy ({Number(quotation.discountPercent || 0)}%)</span>
+                  <span className="font-mono font-medium">−{formatMAD(Number(quotation.discountAmount || 0))}</span>
+                </div>
+              )}
               <div className="pt-3 border-t border-[#E8E5DE] dark:border-zinc-700 flex justify-between items-baseline">
                 <span className="text-xs font-bold uppercase text-[#171717] dark:text-white">
-                  Total Portefeuille TTC
+                  Total TTC
                 </span>
                 <span className="text-xl font-bold text-[#D99A00] tracking-tight font-mono">
                   {formatMAD(quotation.totalTTC)}
@@ -354,7 +387,7 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
                           {item.title}
                         </h5>
                         <span className="text-xs font-mono font-bold text-[#171717] dark:text-white shrink-0">
-                          {formatMAD(item.totalHT)}
+                          {formatMAD(Number(item.finalPriceTTC ?? item.totalHT) || 0)}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 text-[10px] text-[#7A7A7A] font-mono mt-0.5">
@@ -362,7 +395,13 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
                         <span>•</span>
                         <span>Qté : {item.quantity} {item.unit || 'U'}</span>
                         <span>•</span>
-                        <span>{formatMAD(item.unitPriceHT)} HT/u</span>
+                        <span>{formatMAD(Number(item.unitPriceTTC ?? item.unitPriceHT) || 0)} TTC/u</span>
+                        {Number(item.discountPercent) > 0 && (
+                          <>
+                            <span>•</span>
+                            <span>−{item.discountPercent}%</span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -374,51 +413,73 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
 
         {/* Footer Actions */}
         <div className="p-5 border-t border-[#E8E5DE] dark:border-zinc-800 bg-[#FAF8F3] dark:bg-zinc-800/40 space-y-2.5">
-          {/* Primary Action Button */}
           <button
-            onClick={() => onOpen3PagePreview(quotation)}
+            onClick={() => openQuotationPdfPreview(quotation)}
             className="w-full btn-gold-cta py-2.5 px-4 text-xs font-semibold rounded-[11px] flex items-center justify-center gap-2 cursor-pointer shadow-xs"
           >
             <Eye className="w-4 h-4" />
-            <span>Ouvrir le Devis Officiel (2 Pages A4)</span>
+            <span>Aperçu PDF</span>
           </button>
 
-          {/* Secondary Actions Row */}
           <div className="grid grid-cols-3 gap-2">
+            <button
+              onClick={async () => {
+                try {
+                  await downloadQuotationPdf(quotation);
+                } catch {
+                  showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
+                }
+              }}
+              className="py-2 px-3 bg-white dark:bg-zinc-800 hover:bg-[#FAF8F3] border border-[#E8E5DE] dark:border-zinc-700 text-[#171717] dark:text-white text-[11px] font-semibold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              title="Télécharger le PDF"
+            >
+              <Download className="w-3.5 h-3.5 text-[#D99A00]" />
+              <span>PDF</span>
+            </button>
+
+            <button
+              onClick={handleWhatsApp}
+              className="py-2 px-3 bg-white dark:bg-zinc-800 hover:bg-[#FAF8F3] border border-[#E8E5DE] dark:border-zinc-700 text-[#171717] dark:text-white text-[11px] font-semibold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              title="Partager via WhatsApp"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
+              <span>WhatsApp</span>
+            </button>
+
             <button
               onClick={handleCopyLink}
               className="py-2 px-3 bg-white dark:bg-zinc-800 hover:bg-[#FAF8F3] border border-[#E8E5DE] dark:border-zinc-700 text-[#171717] dark:text-white text-[11px] font-semibold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               title="Copier le lien public client"
             >
-              <Share2 className="w-3.5 h-3.5 text-[#D99A00]" />
-              <span>{copiedLink ? 'Copié !' : 'Partager'}</span>
+              <Copy className="w-3.5 h-3.5 text-[#D99A00]" />
+              <span>{copiedLink ? 'Copié !' : 'Lien'}</span>
             </button>
-
-            {isDirectrice && (
-              <>
-                <button
-                  onClick={() => {
-                    onClose();
-                    onEdit(quotation);
-                  }}
-                  className="py-2 px-3 bg-white dark:bg-zinc-800 hover:bg-[#FAF8F3] border border-[#E8E5DE] dark:border-zinc-700 text-[#171717] dark:text-white text-[11px] font-semibold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  title="Modifier le devis"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-[#7A7A7A]" />
-                  <span>Modifier</span>
-                </button>
-
-                <button
-                  onClick={() => onDuplicate(quotation.id)}
-                  className="py-2 px-3 bg-white dark:bg-zinc-800 hover:bg-[#FAF8F3] border border-[#E8E5DE] dark:border-zinc-700 text-[#171717] dark:text-white text-[11px] font-semibold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  title="Dupliquer ce devis"
-                >
-                  <Copy className="w-3.5 h-3.5 text-[#7A7A7A]" />
-                  <span>Dupliquer</span>
-                </button>
-              </>
-            )}
           </div>
+
+          {isDirectrice && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => {
+                  onClose();
+                  onEdit(quotation);
+                }}
+                className="py-2 px-3 bg-white dark:bg-zinc-800 hover:bg-[#FAF8F3] border border-[#E8E5DE] dark:border-zinc-700 text-[#171717] dark:text-white text-[11px] font-semibold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                title="Modifier le devis"
+              >
+                <Edit3 className="w-3.5 h-3.5 text-[#7A7A7A]" />
+                <span>Modifier</span>
+              </button>
+
+              <button
+                onClick={() => onDuplicate(quotation.id)}
+                className="py-2 px-3 bg-white dark:bg-zinc-800 hover:bg-[#FAF8F3] border border-[#E8E5DE] dark:border-zinc-700 text-[#171717] dark:text-white text-[11px] font-semibold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                title="Dupliquer ce devis"
+              >
+                <Copy className="w-3.5 h-3.5 text-[#7A7A7A]" />
+                <span>Dupliquer</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

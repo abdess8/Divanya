@@ -1,14 +1,22 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { User, Role } from '../../types';
 import { usePermissions } from '../../hooks/usePermissions';
 import { api } from '../../services/api';
+import { paths } from '../../routing/paths';
 import { Plus, Trash2, Edit3, Mail, Phone, X } from 'lucide-react';
 
 export const UsersView: React.FC = () => {
   const { users, createUser, updateUser, deleteUser, currentUser, showToast } = useApp();
   const { hasPermission } = usePermissions();
   const canManage = hasPermission('users.create') || hasPermission('users.update');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { id } = useParams<{ id?: string }>();
+  const isCreateRoute = location.pathname.endsWith('/create');
+  const isEditRoute = location.pathname.endsWith('/edit');
+
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -22,15 +30,57 @@ export const UsersView: React.FC = () => {
     api.getRoles().then(data => setRoles(data.roles)).catch(() => undefined);
   }, []);
 
-  const openEdit = (user: User) => {
-    setEditingUser(user);
-    setName(user.name);
-    setEmail(user.email);
-    setPhone(user.phone || '');
-    setRoleId(user.roleId ?? '');
-    setPassword('');
-    setShowModal(true);
+  const closeModal = () => {
+    setShowModal(false);
+    setEditingUser(null);
+    if (isCreateRoute || isEditRoute || id) {
+      navigate(paths.users);
+    }
   };
+
+  const openCreate = () => {
+    navigate(paths.usersCreate);
+  };
+
+  const openEdit = (user: User) => {
+    navigate(paths.userEdit(user.id));
+  };
+
+  useEffect(() => {
+    if (isCreateRoute) {
+      setEditingUser(null);
+      setName('');
+      setEmail('');
+      setPhone('');
+      setRoleId(roles.find(role => role.slug === 'sales')?.id ?? '');
+      setPassword('');
+      setShowModal(true);
+      return;
+    }
+    if (!id) {
+      setShowModal(false);
+      setEditingUser(null);
+      return;
+    }
+    const user = users.find(u => String(u.id) === String(id));
+    if (user) {
+      setEditingUser(user);
+      setName(user.name);
+      setEmail(user.email);
+      setPhone(user.phone || '');
+      setRoleId(user.roleId ?? '');
+      setPassword('');
+      setShowModal(true);
+    }
+    // Sync modal to route; re-run when users arrive after bootstrap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCreateRoute, id, location.pathname, users.length]);
+
+  useEffect(() => {
+    if (isCreateRoute && !roleId && roles.length) {
+      setRoleId(roles.find(role => role.slug === 'sales')?.id ?? '');
+    }
+  }, [isCreateRoute, roles, roleId]);
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -42,8 +92,7 @@ export const UsersView: React.FC = () => {
       } else {
         await createUser(payload);
       }
-      setShowModal(false);
-      setEditingUser(null);
+      closeModal();
     } catch (error: any) {
       showToast(error.message || 'Erreur enregistrement', 'error');
     }
@@ -63,15 +112,7 @@ export const UsersView: React.FC = () => {
         </div>
         {canManage && (
           <button
-            onClick={() => {
-              setEditingUser(null);
-              setName('');
-              setEmail('');
-              setPhone('');
-              setRoleId(roles.find(role => role.slug === 'sales')?.id ?? '');
-              setPassword('');
-              setShowModal(true);
-            }}
+            onClick={openCreate}
             className="btn-gold-cta py-2.5 px-5 text-xs font-semibold rounded-[11px] flex items-center gap-2 cursor-pointer shadow-xs"
           >
             <Plus className="w-4 h-4" />
@@ -133,7 +174,7 @@ export const UsersView: React.FC = () => {
               <h3 className="text-base font-bold text-[#171717] dark:text-white">
                 {editingUser ? 'Modifier l’utilisateur' : 'Nouvel utilisateur'}
               </h3>
-              <button onClick={() => setShowModal(false)} className="p-1 text-[#7A7A7A] cursor-pointer">
+              <button onClick={closeModal} className="p-1 text-[#7A7A7A] cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -149,7 +190,7 @@ export const UsersView: React.FC = () => {
               </select>
               <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={editingUser ? 'Nouveau mot de passe (optionnel)' : 'Mot de passe (optionnel)'} className="w-full bg-[#FAF8F3] border border-[#E8E5DE] rounded-[11px] px-3 py-2" />
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setShowModal(false)} className="py-2.5 px-4 border rounded-[11px]">Annuler</button>
+                <button type="button" onClick={closeModal} className="py-2.5 px-4 border rounded-[11px]">Annuler</button>
                 <button type="submit" className="btn-gold-cta py-2.5 px-6">Enregistrer</button>
               </div>
             </form>

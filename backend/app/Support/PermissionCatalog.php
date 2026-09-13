@@ -95,9 +95,9 @@ class PermissionCatalog
                 'update_assigned' => ['name' => 'Modifier ses devis', 'description' => 'Modifier uniquement les siens'],
                 'delete' => ['name' => 'Supprimer un devis', 'description' => 'Supprimer un devis'],
                 'duplicate' => ['name' => 'Dupliquer un devis', 'description' => 'Créer une copie'],
-                'public_link' => ['name' => 'Lien public', 'description' => 'Activer ou révoquer le lien client'],
-                'print' => ['name' => 'Imprimer un devis', 'description' => 'Aperçu et impression'],
-                'export' => ['name' => 'Exporter un devis', 'description' => 'Export du devis'],
+                'public_link' => ['name' => 'Partager un devis', 'description' => 'Lien client sécurisé et partage WhatsApp'],
+                'print' => ['name' => 'Aperçu PDF', 'description' => 'Ouvrir l’aperçu PDF du devis'],
+                'export' => ['name' => 'Télécharger le PDF', 'description' => 'Télécharger le devis en PDF'],
             ],
             'users' => [
                 'read' => ['name' => 'Voir les utilisateurs', 'description' => 'Liste des comptes'],
@@ -169,7 +169,8 @@ class PermissionCatalog
                 'customers.read_assigned', 'customers.create', 'customers.update_assigned',
                 'products.read',
                 'opportunities.read_assigned', 'opportunities.create', 'opportunities.update_assigned',
-                'quotations.read_assigned', 'quotations.create', 'quotations.update_assigned', 'quotations.print',
+                'quotations.read_assigned', 'quotations.create', 'quotations.update_assigned',
+                'quotations.public_link', 'quotations.print', 'quotations.export',
                 'settings.read', 'finance.read', 'tax_rates.read',
             ],
             'viewer' => [

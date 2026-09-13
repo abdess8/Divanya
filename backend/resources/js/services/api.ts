@@ -421,6 +421,36 @@ class ApiService {
     return this.parse(res, 'Impossible de modifier le lien public.');
   }
 
+  async shareQuotation(id: string): Promise<{
+    publicUrl: string;
+    whatsappUrl: string;
+    message: string;
+    phoneNormalized: string | null;
+    phoneValid: boolean;
+    publicToken: string;
+    publicLinkEnabled: boolean;
+    status: string;
+  }> {
+    const res = await this.request(`/api/quotations/${id}/share`, { method: 'POST' });
+    return this.parse(res, 'Impossible de préparer le partage WhatsApp.');
+  }
+
+  async acceptPublicQuotation(token: string): Promise<{ success: boolean; clientStatus: string; quotation: Quotation }> {
+    const res = await this.request(`/api/quotations/public/${token}/accept`, { method: 'POST' });
+    return this.parse(res, 'Impossible d’accepter ce devis.');
+  }
+
+  async rejectPublicQuotation(
+    token: string,
+    reason?: string
+  ): Promise<{ success: boolean; clientStatus: string; quotation: Quotation }> {
+    const res = await this.request(`/api/quotations/public/${token}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason || null }),
+    });
+    return this.parse(res, 'Impossible de refuser ce devis.');
+  }
+
   async getSettings(): Promise<CompanySettings> {
     const res = await this.request('/api/settings');
     return this.parse<CompanySettings>(res, 'Impossible de charger les paramètres.');

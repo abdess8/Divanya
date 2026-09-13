@@ -1,7 +1,9 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useApp, NavigationSection } from '../../context/AppContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { DivanyaLogo } from '../brand/DivanyaLogo';
+import { SECTION_PATHS } from '../../routing/paths';
 import {
   LayoutDashboard,
   Package,
@@ -33,7 +35,6 @@ type NavItem = {
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) => {
   const {
     activeSection,
-    setActiveSection,
     currentUser,
     quotations,
     opportunities,
@@ -84,25 +85,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
     },
   ];
 
-  const handleNavClick = (id: NavigationSection) => {
-    setActiveSection(id);
-    onCloseMobile?.();
-  };
-
   const NavButton = ({ item }: { item: NavItem }) => {
     const Icon = item.icon;
+    const to = SECTION_PATHS[item.id];
     const isActive = activeSection === item.id;
 
     return (
-      <button
-        key={item.id}
+      <Link
         id={`nav-${item.id}`}
-        onClick={() => handleNavClick(item.id)}
+        to={to}
+        onClick={() => onCloseMobile?.()}
         className={`w-full flex items-center justify-between px-3 py-2 text-[13px] transition-colors cursor-pointer text-left rounded-[var(--radius-md)] relative ${
           isActive
             ? 'bg-[var(--color-primary-muted)] text-[var(--color-text)] font-semibold'
             : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)]'
         }`}
+        aria-current={isActive ? 'page' : undefined}
       >
         {isActive && (
           <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-[var(--color-primary)] rounded-r-full" />
@@ -126,7 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             {item.count}
           </span>
         )}
-      </button>
+      </Link>
     );
   };
 
@@ -148,7 +146,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         }`}
       >
         <div className="px-5 pt-6 pb-4">
-          <DivanyaLogo variant="sidebar" showSubtitle={false} src={companySettings.logoUrl} />
+          <Link to={SECTION_PATHS.dashboard} onClick={() => onCloseMobile?.()}>
+            <DivanyaLogo variant="sidebar" showSubtitle={false} src={companySettings.logoUrl} />
+          </Link>
           <p className="mt-2.5 text-[10px] font-medium text-[var(--color-text-muted)] flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary)]" />
             {companySettings.city || 'Casablanca'}

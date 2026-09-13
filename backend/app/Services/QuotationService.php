@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\Quotation;
 use App\Models\User;
-use App\Services\Access;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -15,11 +14,13 @@ class QuotationService
     {
         return DB::transaction(function () use ($input, $actor): Quotation {
             $settings = CompanySetting::singleton();
+            $totals = $this->computeTotals($input, $settings);
             $quotation = Quotation::query()->create($this->quotationValues(
                 $input,
                 $settings,
                 $actor,
                 $input['quotationNumber'] ?? $this->nextNumber($settings),
+                $totals,
             ) + [
                 'id' => 'quot-'.Str::lower((string) Str::ulid()),
                 'public_token' => $this->token(),
@@ -27,7 +28,7 @@ class QuotationService
                 'created_by' => $actor->id,
                 'updated_by' => $actor->id,
             ]);
-            $this->replaceItems($quotation, $input['items']);
+            $this->replaceItems($quotation, $input['items'], $totals['items']);
 
             return $quotation->refresh();
         }, 3);
@@ -41,7 +42,11 @@ class QuotationService
                 'id' => $item->id, 'productId' => $item->product_id, 'reference' => $item->reference,
                 'title' => $item->title, 'description' => $item->description, 'image' => $item->image,
                 'unit' => $item->unit, 'dimensions' => $item->dimensions,
-                'unitPriceHT' => $item->unit_price_ht, 'quantity' => $item->quantity,
+                'unitPriceHT' => $item->unit_price_ht,
+                'unitPriceTTC' => $item->unit_price_ttc,
+                'discountPercent' => $item->discount_percent,
+                'finalPriceTTC' => $item->final_price_ttc,
+                'quantity' => $item->quantity,
             ])->all();
             $merged = [
                 'customerId' => $quotation->customer_id, 'commercialId' => $quotation->commercial_id,
@@ -55,14 +60,16 @@ class QuotationService
                 'items' => $items,
             ];
             $merged = array_replace($merged, $input);
+            $totals = $this->computeTotals($merged, $settings);
             $quotation->update($this->quotationValues(
                 $merged,
                 $settings,
                 $actor,
                 $input['quotationNumber'] ?? $quotation->quotation_number,
+                $totals,
             ) + ['updated_by' => $actor->id]);
             if (array_key_exists('items', $input)) {
-                $this->replaceItems($quotation, $items);
+                $this->replaceItems($quotation, $items, $totals['items']);
             }
 
             return $quotation->refresh();
@@ -90,21 +97,54 @@ class QuotationService
         }, 3);
     }
 
-    private function quotationValues(array $input, CompanySetting $settings, User $actor, string $number): array
+    /**
+     * @return array{
+     *     items: array<int, array<string, float|int>>,
+     *     productsTotalTTC: float,
+     *     deliveryTTC: float,
+     *     vatAmount: float,
+     *     totalHT: float,
+     *     totalTTC: float
+     * }
+     */
+    private function computeTotals(array $input, CompanySetting $settings): array
     {
-        $itemsTotal = round(collect($input['items'])->sum(
-            fn (array $item): float => (float) $item['unitPriceHT'] * (int) $item['quantity']
-        ), 2);
-        $deliveryIncluded = (bool) ($input['deliveryIncluded'] ?? false);
-        $deliveryFee = round((float) ($input['deliveryFee'] ?? 0), 2);
-        $totalHt = round($itemsTotal + ($deliveryIncluded ? 0 : $deliveryFee), 2);
         $vatRate = (float) ($input['vatRate'] ?? $settings->default_vat);
-        $vatAmount = round($totalHt * $vatRate, 2);
+        $deliveryIncluded = (bool) ($input['deliveryIncluded'] ?? false);
+        $deliveryFee = (float) ($input['deliveryFee'] ?? 0);
+
+        return QuotationPricing::calculateTotals(
+            $input['items'] ?? [],
+            $vatRate,
+            $deliveryFee,
+            $deliveryIncluded,
+        );
+    }
+
+    /**
+     * @param  array{
+     *     items: array<int, array<string, float|int>>,
+     *     productsTotalTTC: float,
+     *     deliveryTTC: float,
+     *     vatAmount: float,
+     *     totalHT: float,
+     *     totalTTC: float
+     * }  $totals
+     */
+    private function quotationValues(
+        array $input,
+        CompanySetting $settings,
+        User $actor,
+        string $number,
+        array $totals,
+    ): array {
+        $vatRate = (float) ($input['vatRate'] ?? $settings->default_vat);
+        $deliveryFee = QuotationPricing::roundMoney((float) ($input['deliveryFee'] ?? 0));
 
         return [
             'quotation_number' => $number,
             'customer_id' => $input['customerId'],
-            'commercial_id' => Access::assignedUserId($actor, 'quotations', $input['commercialId'] ?? null),
+            'commercial_id' => Access::assignedUserId($actor, 'sales', $input['commercialId'] ?? null),
             'opportunity_id' => $input['opportunityId'] ?? null,
             'project_title' => $input['projectTitle'] ?? "Projet d'Aménagement",
             'delivery_location' => $input['deliveryLocation'] ?? 'Casablanca, Maroc',
@@ -113,24 +153,30 @@ class QuotationService
             'status' => $input['status'] ?? 'Brouillon',
             'visual_mode' => $input['visualMode'] ?? $settings->default_quotation_mode ?? 'luxury',
             'delivery_fee' => $deliveryFee,
-            'delivery_included' => $deliveryIncluded,
+            'delivery_included' => (bool) ($input['deliveryIncluded'] ?? false),
             'deposit_percentage' => $input['depositPercentage'] ?? $settings->default_deposit_percentage ?? 50,
-            'total_ht' => $totalHt,
+            // Global discount retired for new/edited quotes — kept as zeros for schema compatibility.
+            'discount_percent' => 0,
+            'discount_amount' => 0,
+            'total_ht' => $totals['totalHT'],
             'vat_rate' => $vatRate,
-            'vat_amount' => $vatAmount,
-            'total_ttc' => round($totalHt + $vatAmount, 2),
+            'vat_amount' => $totals['vatAmount'],
+            'total_ttc' => $totals['totalTTC'],
             'notes' => $input['notes'] ?? $settings->delivery_conditions,
             'delivery_delay' => $input['deliveryDelay'] ?? $settings->default_delivery_terms ?? $settings->delivery_conditions,
             'payment_terms' => $input['paymentTerms'] ?? $settings->default_payment_terms ?? $settings->payment_conditions,
         ];
     }
 
-    private function replaceItems(Quotation $quotation, array $items): void
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array<int, array<string, float|int>>  $calculatedItems
+     */
+    private function replaceItems(Quotation $quotation, array $items, array $calculatedItems): void
     {
         $quotation->items()->delete();
-        foreach ($items as $item) {
-            $price = round((float) $item['unitPriceHT'], 2);
-            $quantity = (int) $item['quantity'];
+        foreach ($items as $index => $item) {
+            $calc = $calculatedItems[$index];
             $quotation->items()->create([
                 'id' => 'qitem-'.Str::lower((string) Str::ulid()),
                 'product_id' => $item['productId'] ?? null,
@@ -140,9 +186,12 @@ class QuotationService
                 'image' => $item['image'] ?? '',
                 'unit' => $item['unit'],
                 'dimensions' => $item['dimensions'] ?? null,
-                'unit_price_ht' => $price,
-                'quantity' => $quantity,
-                'total_ht' => round($price * $quantity, 2),
+                'unit_price_ht' => $calc['unitPriceHT'],
+                'unit_price_ttc' => $calc['unitPriceTTC'],
+                'quantity' => $calc['quantity'],
+                'discount_percent' => $calc['discountPercent'],
+                'final_price_ttc' => $calc['finalPriceTTC'],
+                'total_ht' => $calc['totalHT'],
             ]);
         }
     }

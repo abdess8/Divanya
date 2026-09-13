@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Banknote,
   Check,
@@ -22,15 +23,21 @@ import {
   PaymentTerm,
   TaxRate,
 } from '../../types';
+import {
+  FINANCE_INTERNAL_TO_PATH,
+  FINANCE_TAB_TO_INTERNAL,
+  FinancePathTab,
+  paths,
+} from '../../routing/paths';
 
 type FinanceTab = 'taxes' | 'pricing' | 'discounts' | 'payments' | 'conditions';
 
-const TABS: { id: FinanceTab; label: string }[] = [
-  { id: 'taxes', label: 'Taxes' },
-  { id: 'pricing', label: 'Tarifs' },
-  { id: 'discounts', label: 'Remises' },
-  { id: 'payments', label: 'Paiements' },
-  { id: 'conditions', label: 'Conditions' },
+const TABS: { id: FinanceTab; label: string; path: FinancePathTab }[] = [
+  { id: 'taxes', label: 'Taxes', path: 'taxes' },
+  { id: 'pricing', label: 'Tarifs', path: 'tarifs' },
+  { id: 'discounts', label: 'Remises', path: 'remises' },
+  { id: 'payments', label: 'Paiements', path: 'paiements' },
+  { id: 'conditions', label: 'Conditions', path: 'conditions' },
 ];
 
 const emptyOverview = (): FinanceOverview => ({
@@ -83,8 +90,27 @@ export const FinanceView: React.FC = () => {
   const { showToast, refreshAllData } = useApp();
   const { hasAnyPermission } = usePermissions();
   const canEdit = hasAnyPermission(['finance.update', 'tax_rates.update', 'tax_rates.create', 'settings.update']);
+  const navigate = useNavigate();
+  const { tab: tabParam } = useParams<{ tab?: string }>();
 
-  const [tab, setTab] = useState<FinanceTab>('taxes');
+  const tab: FinanceTab = (() => {
+    const pathTab = (tabParam || 'taxes') as FinancePathTab;
+    const internal = FINANCE_TAB_TO_INTERNAL[pathTab];
+    return (internal as FinanceTab) || 'taxes';
+  })();
+
+  useEffect(() => {
+    if (!tabParam) return;
+    if (!FINANCE_TAB_TO_INTERNAL[tabParam as FinancePathTab]) {
+      navigate(paths.financeTab('taxes'), { replace: true });
+    }
+  }, [tabParam, navigate]);
+
+  const setTab = (next: FinanceTab) => {
+    const pathTab = FINANCE_INTERNAL_TO_PATH[next] || 'taxes';
+    navigate(paths.financeTab(pathTab));
+  };
+
   const [data, setData] = useState<FinanceOverview>(emptyOverview());
   const [settingsForm, setSettingsForm] = useState<FinanceSettings>(emptyOverview().settings);
   const [loading, setLoading] = useState(true);

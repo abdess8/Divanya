@@ -170,10 +170,17 @@ class CrmDemoSeeder extends Seeder
         foreach ($quotations as $attributes) {
             $quotation = Quotation::query()->create($attributes);
             foreach ($items[$quotation->id] as [$id, $productId, $reference, $title, $description, $image, $dimensions, $unitPriceHT, $quantity, $totalHT]) {
+                $unitPriceTtc = round($unitPriceHT * 1.2, 2);
+                $finalPriceTtc = round($unitPriceTtc * $quantity, 2);
                 $quotation->items()->create([
                     'id' => $id, 'product_id' => $productId, 'reference' => $reference, 'title' => $title,
                     'description' => $description, 'image' => $image, 'unit' => 'Pièce', 'dimensions' => $dimensions,
-                    'unit_price_ht' => $unitPriceHT, 'quantity' => $quantity, 'total_ht' => $totalHT,
+                    'unit_price_ht' => $unitPriceHT,
+                    'unit_price_ttc' => $unitPriceTtc,
+                    'quantity' => $quantity,
+                    'discount_percent' => 0,
+                    'final_price_ttc' => $finalPriceTtc,
+                    'total_ht' => $totalHT,
                 ]);
             }
         }

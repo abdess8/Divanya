@@ -26,7 +26,10 @@ class QuotationItem extends Model
     {
         return [
             'unit_price_ht' => 'float',
+            'unit_price_ttc' => 'float',
             'quantity' => 'integer',
+            'discount_percent' => 'float',
+            'final_price_ttc' => 'float',
             'total_ht' => 'float',
         ];
     }

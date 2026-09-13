@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'time' => now()->toISOString()]));
 Route::get('/quotations/public/{token}', [QuotationController::class, 'publicShow']);
+Route::get('/quotations/public/{token}/pdf', [QuotationController::class, 'publicPdf']);
+Route::post('/quotations/public/{token}/accept', [QuotationController::class, 'publicAccept'])->middleware('throttle:10,1');
+Route::post('/quotations/public/{token}/reject', [QuotationController::class, 'publicReject'])->middleware('throttle:10,1');
 
 Route::prefix('auth')->group(function (): void {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -68,6 +71,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::put('/quotations/{quotation}', [QuotationController::class, 'update'])->middleware('permission:quotations.update,quotations.update_assigned');
     Route::post('/quotations/{quotation}/duplicate', [QuotationController::class, 'duplicate'])->middleware('permission:quotations.duplicate');
     Route::post('/quotations/{quotation}/public-link', [QuotationController::class, 'publicLink'])->middleware('permission:quotations.public_link');
+    Route::post('/quotations/{quotation}/share', [QuotationController::class, 'sharePayload'])->middleware('permission:quotations.public_link');
+    Route::get('/quotations/{quotation}/preview', [QuotationController::class, 'preview'])->middleware('permission:quotations.read,quotations.read_assigned');
+    Route::get('/quotations/{quotation}/download', [QuotationController::class, 'download'])->middleware('permission:quotations.export,quotations.print');
     Route::delete('/quotations/{quotation}', [QuotationController::class, 'destroy'])->middleware('permission:quotations.delete');
 
     Route::get('/settings', [SettingsController::class, 'show'])->middleware('permission:settings.read');

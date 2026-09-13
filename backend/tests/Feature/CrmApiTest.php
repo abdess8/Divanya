@@ -94,6 +94,8 @@ class CrmApiTest extends TestCase
     public function test_quotation_totals_numbering_duplication_and_public_link_are_server_controlled(): void
     {
         $this->actingAs($this->directrice);
+        // unitPriceHT 1000 → TTC 1200 × qty 2 = 2400 products TTC
+        // delivery 100 TTC → total TTC 2500; VAT included = 2400 × 0.2/1.2 = 400; HT = 2000
         $quotation = $this->postJson('/api/quotations', [
             'customerId' => 'cust-2',
             'items' => [[
@@ -106,22 +108,83 @@ class CrmApiTest extends TestCase
             'totalHT' => 1,
             'totalTTC' => 1,
         ])->assertCreated()
-            ->assertJsonPath('totalHT', 2100)
-            ->assertJsonPath('vatAmount', 420)
-            ->assertJsonPath('totalTTC', 2520)
+            ->assertJsonPath('totalHT', 2000)
+            ->assertJsonPath('vatAmount', 400)
+            ->assertJsonPath('totalTTC', 2500)
+            ->assertJsonPath('productsTotalTTC', 2400)
             ->assertJsonPath('quotationNumber', 'DEV-2026-0009')
             ->json();
 
         $this->assertSame(64, strlen($quotation['publicToken']));
         $this->putJson("/api/quotations/{$quotation['id']}", [
             'deliveryIncluded' => true,
-        ])->assertOk()->assertJsonPath('totalHT', 2000);
+        ])->assertOk()->assertJsonPath('totalHT', 2000)->assertJsonPath('totalTTC', 2400);
         $copy = $this->postJson("/api/quotations/{$quotation['id']}/duplicate")
             ->assertCreated()->assertJsonPath('quotationNumber', 'DEV-2026-0010')->json();
         $this->postJson("/api/quotations/{$quotation['id']}/public-link", ['enabled' => false])
             ->assertOk()->assertJsonPath('publicLinkEnabled', false);
         $this->getJson('/api/quotations/public/'.$quotation['publicToken'])->assertNotFound()->assertJsonStructure(['error']);
         $this->deleteJson("/api/quotations/{$copy['id']}")->assertOk();
+    }
+
+    public function test_quotation_line_discount_applies_on_ttc_prices(): void
+    {
+        $this->actingAs($this->directrice);
+        // unitPriceTTC 10000, qty 1, remise 10% → final 9000
+        // VAT included = 9000 × 0.2/1.2 = 1500; HT = 7500; total TTC = 9000
+        $this->postJson('/api/quotations', [
+            'customerId' => 'cust-2',
+            'items' => [[
+                'productId' => 'prod-1', 'reference' => 'DIV-SAL-001', 'title' => 'Canapé',
+                'description' => '', 'image' => '', 'unit' => 'Pièce',
+                'unitPriceTTC' => 10000, 'quantity' => 1, 'discountPercent' => 10,
+            ]],
+            'deliveryIncluded' => true,
+            'vatRate' => 0.2,
+        ])->assertCreated()
+            ->assertJsonPath('productsTotalTTC', 9000)
+            ->assertJsonPath('discountPercent', 0)
+            ->assertJsonPath('discountAmount', 0)
+            ->assertJsonPath('vatAmount', 1500)
+            ->assertJsonPath('totalTTC', 9000)
+            ->assertJsonPath('items.0.unitPriceTTC', 10000)
+            ->assertJsonPath('items.0.discountPercent', 10)
+            ->assertJsonPath('items.0.finalPriceTTC', 9000);
+    }
+
+    public function test_quotation_required_line_calculation_cases(): void
+    {
+        $this->actingAs($this->directrice);
+        // Cases 1–5 + delivery 100 → products 25300, vat 4216.67, total 25400
+        $this->postJson('/api/quotations', [
+            'customerId' => 'cust-2',
+            'items' => [
+                [
+                    'productId' => 'prod-1', 'reference' => 'A1', 'title' => 'Article 1',
+                    'description' => '', 'image' => '', 'unit' => 'Pièce',
+                    'unitPriceTTC' => 10000, 'quantity' => 1, 'discountPercent' => 10,
+                ],
+                [
+                    'productId' => 'prod-2', 'reference' => 'A2', 'title' => 'Article 2',
+                    'description' => '', 'image' => '', 'unit' => 'Pièce',
+                    'unitPriceTTC' => 5000, 'quantity' => 2, 'discountPercent' => 5,
+                ],
+                [
+                    'productId' => 'prod-3', 'reference' => 'A3', 'title' => 'Article 3',
+                    'description' => '', 'image' => '', 'unit' => 'Pièce',
+                    'unitPriceTTC' => 8000, 'quantity' => 1, 'discountPercent' => 15,
+                ],
+            ],
+            'deliveryFee' => 100,
+            'deliveryIncluded' => false,
+            'vatRate' => 0.2,
+        ])->assertCreated()
+            ->assertJsonPath('items.0.finalPriceTTC', 9000)
+            ->assertJsonPath('items.1.finalPriceTTC', 9500)
+            ->assertJsonPath('items.2.finalPriceTTC', 6800)
+            ->assertJsonPath('productsTotalTTC', 25300)
+            ->assertJsonPath('vatAmount', 4216.67)
+            ->assertJsonPath('totalTTC', 25400);
     }
 
     public function test_settings_accept_urls_and_store_validated_base64_images(): void

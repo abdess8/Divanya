@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Product,
   Customer,
@@ -12,6 +13,12 @@ import {
 } from '../types';
 import { api, DashboardPayload } from '../services/api';
 import { INITIAL_COMPANY_SETTINGS } from '../data/initialData';
+import {
+  SECTION_PATHS,
+  isQuotationBuilderPath,
+  paths,
+  sectionFromPathname,
+} from '../routing/paths';
 
 export type NavigationSection =
   | 'dashboard'
@@ -87,6 +94,7 @@ interface AppContextType {
 
   isBuilderOpen: boolean;
   editingQuotation: Quotation | null;
+  prepareBuilder: (quotation: Quotation | null) => void;
   openBuilder: (quotationToEdit?: Quotation, prefilledOpportunity?: Opportunity, customerId?: string) => void;
   closeBuilder: () => void;
 
@@ -118,12 +126,18 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentRole, setCurrentRole] = useState<RoleSlug>('sales');
   const [permissions, setPermissions] = useState<string[]>([]);
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
-  const [activeSection, setActiveSection] = useState<NavigationSection>('dashboard');
   const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const activeSection: NavigationSection =
+    sectionFromPathname(location.pathname) ?? 'dashboard';
+  const isBuilderOpen = isQuotationBuilderPath(location.pathname);
 
   // Collections
   const [products, setProducts] = useState<Product[]>([]);
@@ -137,10 +151,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Modals & Navigation
   const [activeQuotationForPreview, setActiveQuotationForPreview] = useState<Quotation | null>(null);
   const [globalSearch, setGlobalSearch] = useState<string>('');
-  const [isBuilderOpen, setIsBuilderOpen] = useState<boolean>(false);
   const [editingQuotation, setEditingQuotation] = useState<Quotation | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [selectedProductForDetail, setSelectedProductForDetail] = useState<Product | null>(null);
+
+  const setActiveSection = useCallback(
+    (section: NavigationSection) => {
+      navigate(SECTION_PATHS[section]);
+    },
+    [navigate]
+  );
+
+  const prepareBuilder = useCallback((quotation: Quotation | null) => {
+    setEditingQuotation(quotation);
+  }, []);
 
   // Public Quote Token detection
   const [publicQuoteToken, setPublicQuoteToken] = useState<string | null>(null);
@@ -247,8 +271,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setCurrentRole('sales');
     setPermissions([]);
     setDashboard(null);
-    setActiveSection('dashboard');
-    setIsBuilderOpen(false);
+    setEditingQuotation(null);
     setProducts([]);
     setCustomers([]);
     setOpportunities([]);
@@ -529,17 +552,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setActiveQuotationForPreview(null);
   };
 
-  // Builder helper
-  const openBuilder = (quotationToEdit?: Quotation, prefilledOpportunity?: Opportunity, customerId?: string) => {
-    if (!permissions.includes('quotations.create') && currentRole !== 'superadmin') {
+  // Builder helper — navigates to real quotation routes
+  const openBuilder = (
+    quotationToEdit?: Quotation,
+    prefilledOpportunity?: Opportunity,
+    customerId?: string
+  ) => {
+    const canCreate = permissions.includes('quotations.create') || currentRole === 'superadmin';
+    const canUpdate =
+      permissions.includes('quotations.update') ||
+      permissions.includes('quotations.update_assigned') ||
+      currentRole === 'superadmin';
+
+    if (quotationToEdit) {
+      if (!canUpdate && !canCreate) {
+        showToast('Vous n’avez pas la permission de modifier un devis', 'error');
+        return;
+      }
+      setEditingQuotation(quotationToEdit);
+      navigate(paths.quotationEdit(quotationToEdit.quotationNumber));
+      return;
+    }
+
+    if (!canCreate) {
       showToast('Vous n’avez pas la permission de créer ou modifier un devis', 'error');
       return;
     }
-    setActiveSection('quotations');
-    if (quotationToEdit) {
-      setEditingQuotation(quotationToEdit);
-    } else if (prefilledOpportunity || customerId) {
-      const cust = customers.find(c => c.id === (prefilledOpportunity?.customerId || customerId)) || customers[0];
+
+    if (prefilledOpportunity || customerId) {
+      const cust =
+        customers.find(c => c.id === (prefilledOpportunity?.customerId || customerId)) ||
+        customers[0];
+      if (!cust) {
+        showToast('Aucun client disponible pour préremplir le devis', 'error');
+        return;
+      }
       setEditingQuotation({
         id: '',
         quotationNumber: '',
@@ -555,7 +602,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         status: 'Brouillon',
         items: [],
         totalHT: 0,
-        vatRate: companySettings.defaultVat ?? 0.20,
+        vatRate: companySettings.defaultVat ?? 0.2,
         vatAmount: 0,
         totalTTC: 0,
         notes: companySettings.deliveryConditions,
@@ -567,15 +614,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         createdAt: '',
         updatedAt: '',
       });
-    } else {
-      setEditingQuotation(null);
+      navigate(paths.quotationsCreate, { state: { prefill: true } });
+      return;
     }
-    setIsBuilderOpen(true);
+
+    setEditingQuotation(null);
+    navigate(paths.quotationsCreate);
   };
 
   const closeBuilder = () => {
-    setIsBuilderOpen(false);
     setEditingQuotation(null);
+    navigate(paths.quotations);
   };
 
   return (
@@ -628,6 +677,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setGlobalSearch,
         isBuilderOpen,
         editingQuotation,
+        prepareBuilder,
         openBuilder,
         closeBuilder,
         isImportModalOpen,

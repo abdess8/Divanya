@@ -1,6 +1,11 @@
 import React from 'react';
 import { Quotation, CompanySettings } from '../../types';
 import { formatMAD, formatDateFR } from '../../lib/formatters';
+import {
+  calculateQuotationItem,
+  calculateQuotationTotals,
+  normalizeQuotationItem,
+} from '../../lib/quotationTotals';
 import { MerciSignature } from '../brand/MerciSignature';
 import {
   Building2,
@@ -24,16 +29,41 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
   companySettings,
 }) => {
   const customer = quotation.customer;
+  const vatRate = quotation.vatRate ?? 0.2;
 
-  // Calculate product totals and discounts
-  const productsTotalHT = quotation.items.reduce((acc, item) => {
-    const unitPrice = Number(item.unitPriceHT) || 0;
-    const hasDiscount = Boolean(item.discountPercent && item.discountPercent > 0);
-    const effectivePrice = hasDiscount ? unitPrice * (1 - item.discountPercent! / 100) : unitPrice;
-    return acc + effectivePrice * Number(item.quantity);
-  }, 0);
+  const normalizedItems = (quotation.items || []).map(item =>
+    normalizeQuotationItem(item, vatRate)
+  );
 
-  const itemCount = quotation.items?.length || 0;
+  // Prefer persisted totals from the quotation (authoritative); fall back to live calc for previews.
+  const liveTotals = calculateQuotationTotals(normalizedItems, {
+    deliveryFee: quotation.deliveryFee,
+    deliveryIncluded: quotation.deliveryIncluded,
+    vatRate,
+    depositPercentage: quotation.depositPercentage,
+  });
+  const productsTotalTTC =
+    Number(quotation.productsTotalTTC) > 0
+      ? Number(quotation.productsTotalTTC)
+      : liveTotals.productsTotalTTC;
+  const vatAmount =
+    quotation.vatAmount !== undefined && quotation.vatAmount !== null
+      ? Number(quotation.vatAmount)
+      : liveTotals.vatAmount;
+  const deliveryFee = Number(quotation.deliveryFee) || 0;
+  const deliveryIncluded = Boolean(quotation.deliveryIncluded);
+  const deliveryDisplay = deliveryIncluded ? 0 : deliveryFee;
+  const totalTTC =
+    quotation.totalTTC !== undefined && quotation.totalTTC !== null
+      ? Number(quotation.totalTTC)
+      : liveTotals.totalTTC;
+
+  // Legacy global discount: show only if present and still non-zero (old quotations).
+  const legacyDiscountPercent = Number(quotation.discountPercent || 0);
+  const legacyDiscountAmount = Number(quotation.discountAmount || 0);
+  const showLegacyGlobalDiscount = legacyDiscountPercent > 0 || legacyDiscountAmount > 0;
+
+  const itemCount = normalizedItems.length;
 
   // City check for delivery terms: Casablanca vs Hors Casablanca
   const customerCity = (customer?.city || '').trim().toLowerCase();
@@ -333,19 +363,17 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
               <thead>
                 <tr className="bg-gradient-to-r from-[#F5EFEB] via-[#EFE7D8] to-[#F5EFEB] text-[#8C7A5D] text-[9px] font-bold tracking-[0.14em] uppercase border-b border-[#E8DFC8]">
                   <th className="py-2 px-2 text-center w-[60px]">APERÇU</th>
-                  <th className="py-2 px-3 text-left">DÉSIGNATION ET DIMENSIONS</th>
+                  <th className="py-2 px-3 text-left">DÉSIGNATION</th>
                   <th className="py-2 px-2 text-center w-[45px]">QTÉ</th>
-                  <th className="py-2 px-2 text-right w-[110px]">PRIX UNITAIRE</th>
-                  <th className="py-2 px-2 text-right w-[110px]">PRIX REMISÉ</th>
-                  <th className="py-2 px-3 text-right w-[115px]">TOTAL</th>
+                  <th className="py-2 px-2 text-right w-[110px]">PRIX UNITAIRE TTC</th>
+                  <th className="py-2 px-2 text-center w-[70px]">REMISE %</th>
+                  <th className="py-2 px-3 text-right w-[115px]">PRIX FINAL TTC</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0EAE0] text-xs">
-                {quotation.items.map((item, idx) => {
-                  const unitPrice = Number(item.unitPriceHT) || 0;
-                  const hasDiscount = Boolean(item.discountPercent && item.discountPercent > 0);
-                  const discountedPrice = hasDiscount ? unitPrice * (1 - item.discountPercent! / 100) : unitPrice;
-                  const lineTotal = Number(item.totalHT) || (discountedPrice * item.quantity);
+                {normalizedItems.map((item, idx) => {
+                  const calc = calculateQuotationItem(item, vatRate);
+                  const hasDiscount = calc.discountPercent > 0;
 
                   return (
                     <tr key={item.id || idx} className="hover:bg-[#FCFAF6] transition-colors">
@@ -365,7 +393,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
                         </div>
                       </td>
 
-                      {/* DÉSIGNATION ET DIMENSIONS (IN THE SAME COLUMN) */}
+                      {/* DÉSIGNATION */}
                       <td className={`${getRowPaddingClass()} px-3 align-middle`}>
                         <div className="flex flex-col">
                           <p className="font-bold text-[11px] text-[#2A2521] uppercase tracking-wide leading-snug">
@@ -391,26 +419,22 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
 
                       {/* QTÉ */}
                       <td className={`${getRowPaddingClass()} px-2 text-center align-middle font-bold text-[#2A2521] text-[11px] tabular-nums`}>
-                        {item.quantity}
+                        {calc.quantity}
                       </td>
 
-                      {/* PRIX UNITAIRE */}
-                      <td className={`${getRowPaddingClass()} px-2 text-right align-middle text-[11px] whitespace-nowrap tabular-nums ${hasDiscount ? 'line-through text-[#9E988E]' : 'font-medium text-[#4A453E]'}`}>
-                        {formatMAD(unitPrice)}
+                      {/* PRIX UNITAIRE TTC */}
+                      <td className={`${getRowPaddingClass()} px-2 text-right align-middle text-[11px] whitespace-nowrap tabular-nums font-medium text-[#4A453E]`}>
+                        {formatMAD(calc.unitPriceTTC)}
                       </td>
 
-                      {/* PRIX REMISÉ */}
-                      <td className={`${getRowPaddingClass()} px-2 text-right align-middle font-semibold text-[#2A2521] text-[11px] whitespace-nowrap tabular-nums`}>
-                        {hasDiscount ? (
-                          <span className="text-emerald-700 font-bold">{formatMAD(discountedPrice)}</span>
-                        ) : (
-                          <span>{formatMAD(unitPrice)}</span>
-                        )}
+                      {/* REMISE % */}
+                      <td className={`${getRowPaddingClass()} px-2 text-center align-middle font-semibold text-[11px] tabular-nums ${hasDiscount ? 'text-emerald-700' : 'text-[#9E988E]'}`}>
+                        {hasDiscount ? `${calc.discountPercent} %` : '—'}
                       </td>
 
-                      {/* TOTAL */}
+                      {/* PRIX FINAL TTC */}
                       <td className={`${getRowPaddingClass()} px-3 text-right align-middle font-bold text-[#8C7A5D] text-[11.5px] whitespace-nowrap tabular-nums`}>
-                        {formatMAD(lineTotal)}
+                        {formatMAD(calc.finalPriceTTC)}
                       </td>
                     </tr>
                   );
@@ -497,13 +521,33 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
                 <span className="text-[8.5px] text-[#7C7267]">Prix nets en dirhams marocains (MAD)</span>
               </div>
 
-              {/* SOUS-TOTAL */}
+              {/* SOUS-TOTAL PRODUITS TTC */}
               <div className="flex justify-between items-baseline text-xs font-medium text-[#7C7267]">
                 <span className="text-[9px] uppercase font-bold text-[#5C554C] tracking-wider">
-                  SOUS-TOTAL
+                  TOTAL PRODUITS TTC
                 </span>
                 <span className="font-bold text-[#2A2521] text-xs tabular-nums">
-                  {formatMAD(productsTotalHT)}
+                  {formatMAD(productsTotalTTC)}
+                </span>
+              </div>
+
+              {showLegacyGlobalDiscount && (
+                <div className="flex justify-between items-baseline text-xs font-medium text-amber-800">
+                  <span className="text-[9px] uppercase font-bold tracking-wider">
+                    REMISE ({legacyDiscountPercent}%)
+                  </span>
+                  <span className="font-bold text-xs tabular-nums">
+                    −{formatMAD(legacyDiscountAmount)}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex justify-between items-baseline text-xs font-medium text-[#7C7267]">
+                <span className="text-[9px] uppercase font-bold text-[#5C554C] tracking-wider">
+                  TVA ({(vatRate * 100).toFixed(0)}%)
+                </span>
+                <span className="font-bold text-[#2A2521] text-xs tabular-nums">
+                  {formatMAD(vatAmount)}
                 </span>
               </div>
 
@@ -513,8 +557,8 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
                   <span className="text-[9px] uppercase font-bold text-[#5C554C] tracking-wider">
                     FRAIS DE LIVRAISON
                   </span>
-                  <span className={`font-bold text-xs tabular-nums ${isCasablanca ? 'text-emerald-700' : 'text-[#8C7A5D]'}`}>
-                    {isCasablanca ? 'Inclus' : 'Non inclus'}
+                  <span className={`font-bold text-xs tabular-nums ${deliveryIncluded || deliveryDisplay === 0 ? 'text-emerald-700' : 'text-[#8C7A5D]'}`}>
+                    {deliveryIncluded || deliveryDisplay === 0 ? 'Inclus' : formatMAD(deliveryDisplay)}
                   </span>
                 </div>
                 <p className="text-[8px] text-[#8C7A5D] italic">
@@ -533,7 +577,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
                   <span className="text-[8px] text-[#7C7267] uppercase font-semibold">Net à régler</span>
                 </div>
                 <div className="text-right font-bold tracking-tight text-[#8C7A5D] text-2xl tabular-nums">
-                  {formatMAD(quotation.totalTTC || productsTotalHT)}
+                  {formatMAD(totalTTC)}
                 </div>
               </div>
             </div>

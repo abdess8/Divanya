@@ -1,8 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Product, Customer, QuotationItem, Quotation, QuotationVisualMode } from '../../types';
 import { formatMAD, formatDateFR } from '../../lib/formatters';
+import {
+  calculateQuotationItem,
+  calculateQuotationTotals,
+  getProductSellingPriceTTC,
+  normalizeQuotationItem,
+} from '../../lib/quotationTotals';
 import { Quotation3PageDocument } from './Quotation3PageDocument';
+import { paths } from '../../routing/paths';
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,8 +24,6 @@ import {
   MapPin,
   User,
   CheckCircle2,
-  Share2,
-  Printer,
   Download,
   FileText,
   CreditCard,
@@ -25,12 +31,18 @@ import {
   Sparkles,
   Edit3,
   Layers,
-  Percent,
   Clock,
   ShieldCheck,
   X,
   Copy,
+  MessageCircle,
 } from 'lucide-react';
+import {
+  downloadQuotationPdf,
+  isPersistedQuotation,
+  openQuotationPdfPreview,
+} from '../../lib/quotationPdf';
+import { api } from '../../services/api';
 
 export const QuotationBuilderView: React.FC = () => {
   const {
@@ -45,11 +57,15 @@ export const QuotationBuilderView: React.FC = () => {
     companySettings,
     currentUser,
     showToast,
-    togglePublicLink,
+    prepareBuilder,
   } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as { restoreStep?: number } | null;
 
   // Workflow steps: 1: Client, 2: Articles, 3: Livraison & Conditions, 4: Aperçu
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  const [currentStep, setCurrentStep] = useState<number>(locationState?.restoreStep || 1);
+  const [pdfBusy, setPdfBusy] = useState<'preview' | 'download' | 'share' | null>(null);
 
   // Saved quotation object for step 4
   const [lastSavedQuotation, setLastSavedQuotation] = useState<Quotation | null>(editingQuotation || null);
@@ -80,9 +96,29 @@ export const QuotationBuilderView: React.FC = () => {
     ice: '',
   });
 
+  const vatRate = companySettings.defaultVat ?? 0.20;
+
+  // Normalize legacy HT lines (+ bake former global discount into line remise when editing)
+  const seedItemsFromQuotation = (quote: Quotation | null | undefined): QuotationItem[] => {
+    if (!quote?.items?.length) return [];
+    const legacyGlobalDiscount = Number(quote.discountPercent ?? 0);
+    return quote.items.map(raw => {
+      const base = normalizeQuotationItem(raw, quote.vatRate ?? vatRate);
+      const hasOwnLineDiscount = Number(raw.discountPercent ?? 0) > 0;
+      // Legacy quotes used a quotation-level discount; map it onto lines once for editing.
+      if (legacyGlobalDiscount > 0 && !hasOwnLineDiscount) {
+        return normalizeQuotationItem(
+          { ...base, discountPercent: legacyGlobalDiscount },
+          quote.vatRate ?? vatRate
+        );
+      }
+      return base;
+    });
+  };
+
   // Form State - Step 2: Line items
   const [items, setItems] = useState<QuotationItem[]>(
-    editingQuotation?.items || []
+    () => seedItemsFromQuotation(editingQuotation)
   );
 
   // Catalog picker search & filter
@@ -117,48 +153,62 @@ export const QuotationBuilderView: React.FC = () => {
   useEffect(() => {
     if (items.length === 0 && products.length >= 2 && !editingQuotation) {
       setItems([
-        {
-          id: `item-${Date.now()}-1`,
-          productId: products[0].id,
-          reference: products[0].reference,
-          title: products[0].title,
-          description: products[0].description,
-          image: products[0].image,
-          unit: products[0].unit,
-          unitPriceHT: products[0].sellingPriceHT,
-          quantity: 1,
-          totalHT: products[0].sellingPriceHT,
-          dimensions: products[0].dimensions || '280 x 105 x 82 cm',
-        },
-        {
-          id: `item-${Date.now()}-2`,
-          productId: products[1].id,
-          reference: products[1].reference,
-          title: products[1].title,
-          description: products[1].description,
-          image: products[1].image,
-          unit: products[1].unit,
-          unitPriceHT: products[1].sellingPriceHT,
-          quantity: 1,
-          totalHT: products[1].sellingPriceHT,
-          dimensions: products[1].dimensions || '120 x 70 x 35 cm',
-        },
+        (() => {
+          const calc = calculateQuotationItem({
+            quantity: 1,
+            unitPriceTTC: getProductSellingPriceTTC(products[0], vatRate),
+            discountPercent: 0,
+          }, vatRate);
+          return {
+            id: `item-${Date.now()}-1`,
+            productId: products[0].id,
+            reference: products[0].reference,
+            title: products[0].title,
+            description: products[0].description,
+            image: products[0].image,
+            unit: products[0].unit,
+            dimensions: products[0].dimensions || '280 x 105 x 82 cm',
+            ...calc,
+          };
+        })(),
+        (() => {
+          const calc = calculateQuotationItem({
+            quantity: 1,
+            unitPriceTTC: getProductSellingPriceTTC(products[1], vatRate),
+            discountPercent: 0,
+          }, vatRate);
+          return {
+            id: `item-${Date.now()}-2`,
+            productId: products[1].id,
+            reference: products[1].reference,
+            title: products[1].title,
+            description: products[1].description,
+            image: products[1].image,
+            unit: products[1].unit,
+            dimensions: products[1].dimensions || '120 x 70 x 35 cm',
+            ...calc,
+          };
+        })(),
       ]);
     }
   }, [products]);
 
-  // Derived financial calculations
-  const productsTotalHT = items.reduce(
-    (acc, item) => acc + Number(item.unitPriceHT) * Number(item.quantity),
-    0
-  );
-  const effectiveDeliveryFee = deliveryIncluded ? 0 : (Number(deliveryFee) || 0);
-  const totalHT = productsTotalHT + effectiveDeliveryFee;
-  const vatRate = companySettings.defaultVat ?? 0.20;
-  const vatAmount = totalHT * vatRate;
-  const totalTTC = totalHT + vatAmount;
-  const depositAmountTTC = (totalTTC * depositPercentage) / 100;
-  const balanceDueTTC = totalTTC - depositAmountTTC;
+  // Derived financial calculations (TTC-first, per-line discount)
+  const financials = calculateQuotationTotals(items, {
+    deliveryFee,
+    deliveryIncluded,
+    vatRate,
+    depositPercentage,
+  });
+  const {
+    productsTotalTTC,
+    deliveryTTC: effectiveDeliveryFee,
+    vatAmount,
+    totalHT,
+    totalTTC,
+    depositAmountTTC,
+    balanceDueTTC,
+  } = financials;
 
   const currentCustomer = customers.find(c => c.id === selectedCustomerId) || customers[0];
 
@@ -192,11 +242,21 @@ export const QuotationBuilderView: React.FC = () => {
     const existingIndex = items.findIndex(i => i.productId === prod.id);
     if (existingIndex > -1) {
       const updated = [...items];
-      updated[existingIndex].quantity += 1;
-      updated[existingIndex].totalHT = updated[existingIndex].quantity * updated[existingIndex].unitPriceHT;
+      const current = updated[existingIndex];
+      const calc = calculateQuotationItem({
+        quantity: current.quantity + 1,
+        unitPriceTTC: current.unitPriceTTC,
+        discountPercent: current.discountPercent,
+      }, vatRate);
+      updated[existingIndex] = { ...current, ...calc };
       setItems(updated);
       showToast(`Quantité augmentée pour ${prod.title}`);
     } else {
+      const calc = calculateQuotationItem({
+        quantity: 1,
+        unitPriceTTC: getProductSellingPriceTTC(prod, vatRate),
+        discountPercent: 0,
+      }, vatRate);
       const newItem: QuotationItem = {
         id: `item-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         productId: prod.id,
@@ -205,10 +265,8 @@ export const QuotationBuilderView: React.FC = () => {
         description: prod.description,
         image: prod.image,
         unit: prod.unit || 'Pièce',
-        unitPriceHT: prod.sellingPriceHT,
-        quantity: 1,
-        totalHT: prod.sellingPriceHT,
         dimensions: prod.dimensions || 'Sur mesure',
+        ...calc,
       };
       setItems([...items, newItem]);
       showToast(`${prod.title} ajouté au devis`);
@@ -217,18 +275,21 @@ export const QuotationBuilderView: React.FC = () => {
 
   // Add custom line item
   const handleAddCustomItem = () => {
+    const calc = calculateQuotationItem({
+      quantity: 1,
+      unitPriceTTC: 5000,
+      discountPercent: 0,
+    }, vatRate);
     const customItem: QuotationItem = {
       id: `custom-${Date.now()}`,
-      productId: `prod-custom-${Date.now()}`,
+      productId: undefined,
       reference: `DIV-SUR-${Math.floor(100 + Math.random() * 900)}`,
       title: 'Mobilier Agencement Sur-Mesure',
       description: 'Fabrication artisanale sur commande selon cahier des charges et finitions choisies.',
       image: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=80',
       unit: 'Ensemble',
-      unitPriceHT: 5000,
-      quantity: 1,
-      totalHT: 5000,
       dimensions: 'L 200 × P 90 × H 75 cm',
+      ...calc,
     };
     setItems([...items, customItem]);
     showToast('Nouvelle ligne sur-mesure ajoutée');
@@ -237,16 +298,14 @@ export const QuotationBuilderView: React.FC = () => {
   const handleUpdateItem = (index: number, updates: Partial<QuotationItem>) => {
     const updated = [...items];
     const current = updated[index];
-    const newQty = updates.quantity !== undefined ? updates.quantity : current.quantity;
-    const newPrice = updates.unitPriceHT !== undefined ? updates.unitPriceHT : current.unitPriceHT;
-
-    updated[index] = {
-      ...current,
-      ...updates,
-      quantity: Math.max(1, newQty),
-      unitPriceHT: Math.max(0, newPrice),
-      totalHT: Math.max(1, newQty) * Math.max(0, newPrice),
-    };
+    const merged = { ...current, ...updates };
+    const calc = calculateQuotationItem({
+      quantity: merged.quantity,
+      unitPriceTTC: merged.unitPriceTTC,
+      discountPercent: merged.discountPercent,
+      unitPriceHT: merged.unitPriceHT,
+    }, vatRate);
+    updated[index] = { ...merged, ...calc };
     setItems(updated);
   };
 
@@ -255,7 +314,10 @@ export const QuotationBuilderView: React.FC = () => {
   };
 
   // Save Quotation
-  const handleSave = async (silent: boolean = false): Promise<Quotation | null> => {
+  const handleSave = async (
+    silent: boolean = false,
+    options?: { restoreStep?: number }
+  ): Promise<Quotation | null> => {
     const customer = customers.find(c => c.id === selectedCustomerId) || customers[0];
     if (!customer) {
       showToast('Veuillez sélectionner un client', 'error');
@@ -265,6 +327,14 @@ export const QuotationBuilderView: React.FC = () => {
       showToast('Veuillez ajouter au moins un produit au devis', 'error');
       return null;
     }
+
+    const normalizedItems = items.map(item => normalizeQuotationItem(item, vatRate));
+    const totals = calculateQuotationTotals(normalizedItems, {
+      deliveryFee,
+      deliveryIncluded,
+      vatRate,
+      depositPercentage,
+    });
 
     const quoteData = {
       customerId: customer.id,
@@ -276,14 +346,17 @@ export const QuotationBuilderView: React.FC = () => {
       deliveryDelay,
       paymentTerms,
       notes: specialNotes,
-      deliveryFee: effectiveDeliveryFee,
+      deliveryFee: Number(deliveryFee) || 0,
       deliveryIncluded,
       depositPercentage,
-      items,
-      totalHT,
+      discountPercent: 0,
+      discountAmount: 0,
+      items: normalizedItems,
+      productsTotalTTC: totals.productsTotalTTC,
+      totalHT: totals.totalHT,
       vatRate,
-      vatAmount,
-      totalTTC,
+      vatAmount: totals.vatAmount,
+      totalTTC: totals.totalTTC,
       status: editingQuotation?.status || 'Brouillon',
       visualMode,
     };
@@ -296,6 +369,11 @@ export const QuotationBuilderView: React.FC = () => {
       } else {
         savedQuote = await createQuotation(quoteData);
         if (!silent) showToast('Nouveau devis créé avec succès');
+        prepareBuilder(savedQuote);
+        navigate(paths.quotationEdit(savedQuote.quotationNumber), {
+          replace: true,
+          state: { restoreStep: options?.restoreStep ?? currentStep },
+        });
       }
 
       setLastSavedQuotation(savedQuote);
@@ -307,7 +385,7 @@ export const QuotationBuilderView: React.FC = () => {
   };
 
   const handleGoToStep4 = async () => {
-    const saved = await handleSave(true);
+    const saved = await handleSave(true, { restoreStep: 4 });
     if (saved) {
       setCurrentStep(4);
     }
@@ -328,10 +406,13 @@ export const QuotationBuilderView: React.FC = () => {
     deliveryDelay,
     paymentTerms,
     notes: specialNotes,
-    deliveryFee: effectiveDeliveryFee,
+    deliveryFee: Number(deliveryFee) || 0,
     deliveryIncluded,
     depositPercentage,
-    items,
+    discountPercent: 0,
+    discountAmount: 0,
+    items: items.map(item => normalizeQuotationItem(item, vatRate)),
+    productsTotalTTC,
     totalHT,
     vatRate,
     vatAmount,
@@ -400,7 +481,7 @@ export const QuotationBuilderView: React.FC = () => {
             className="py-2 px-4 bg-[#C9A227] hover:bg-white text-black text-xs font-bold uppercase tracking-widest rounded-none shadow-none flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Eye className="w-3.5 h-3.5 text-black stroke-[2.5]" />
-            <span>Aperçu 3 Pages (04)</span>
+            <span>Aperçu Devis</span>
           </button>
         </div>
       </div>
@@ -739,7 +820,7 @@ export const QuotationBuilderView: React.FC = () => {
                     <span>02 — Articles & Mobilier du Devis</span>
                   </h3>
                   <p className="text-xs text-zinc-400 font-light mt-0.5">
-                    {items.length} article(s) • Image, désignation, dimensions, quantité & prix HT
+                    {items.length} article(s) • Image, désignation, dimensions, qté, prix TTC & remise
                   </p>
                 </div>
 
@@ -826,63 +907,89 @@ export const QuotationBuilderView: React.FC = () => {
                         />
                       </div>
 
-                      {/* Bottom Row: Quantity, Unit Price HT, Total Line HT */}
-                      <div className="flex items-center justify-between gap-4 pt-1 text-xs">
-                        <div className="flex items-center gap-3">
-                          {/* Quantity */}
-                          <div>
-                            <label className="block text-[9px] uppercase font-mono text-zinc-500">
-                              Quantité
-                            </label>
-                            <div className="flex items-center border border-zinc-800 bg-[#050505] mt-0.5">
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateItem(idx, { quantity: item.quantity - 1 })}
-                                className="px-2 py-1 text-zinc-400 hover:text-white cursor-pointer"
-                              >
-                                -
-                              </button>
-                              <span className="px-2 font-mono text-white text-xs">
-                                {item.quantity}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateItem(idx, { quantity: item.quantity + 1 })}
-                                className="px-2 py-1 text-zinc-400 hover:text-white cursor-pointer"
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Unit Price HT */}
-                          <div>
-                            <label className="block text-[9px] uppercase font-mono text-zinc-500">
-                              Prix Unit. HT (MAD)
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              step={50}
-                              value={item.unitPriceHT}
-                              onChange={e => handleUpdateItem(idx, { unitPriceHT: Number(e.target.value) })}
-                              className="w-28 bg-[#050505] border border-zinc-800 px-2 py-1 text-xs text-white font-mono text-right focus:border-[#C9A227] outline-none mt-0.5"
-                            />
+                      {/* Bottom Row: Qté | Prix unitaire TTC | Remise % | Prix Final TTC */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs">
+                        {/* Quantity */}
+                        <div>
+                          <label className="block text-[9px] uppercase font-mono text-zinc-500">
+                            Qté
+                          </label>
+                          <div className="flex items-center border border-zinc-800 bg-[#050505] mt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateItem(idx, { quantity: item.quantity - 1 })}
+                              className="px-2 py-1 text-zinc-400 hover:text-white cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <span className="px-2 font-mono text-white text-xs min-w-[1.5rem] text-center">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateItem(idx, { quantity: item.quantity + 1 })}
+                              className="px-2 py-1 text-zinc-400 hover:text-white cursor-pointer"
+                            >
+                              +
+                            </button>
                           </div>
                         </div>
 
-                        {/* Line Total HT */}
-                        <div className="text-right">
+                        {/* Unit Price TTC */}
+                        <div>
+                          <label className="block text-[9px] uppercase font-mono text-zinc-500">
+                            Prix unitaire TTC
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={50}
+                            value={item.unitPriceTTC}
+                            onChange={e => handleUpdateItem(idx, { unitPriceTTC: Number(e.target.value) })}
+                            className="w-full bg-[#050505] border border-zinc-800 px-2 py-1 text-xs text-white font-mono text-right focus:border-[#C9A227] outline-none mt-0.5"
+                          />
+                        </div>
+
+                        {/* Remise % */}
+                        <div>
+                          <label className="block text-[9px] uppercase font-mono text-zinc-500">
+                            Remise %
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={item.discountPercent ?? 0}
+                            onChange={e => handleUpdateItem(idx, { discountPercent: Number(e.target.value) })}
+                            className="w-full bg-[#050505] border border-zinc-800 px-2 py-1 text-xs text-white font-mono text-right focus:border-[#C9A227] outline-none mt-0.5"
+                          />
+                        </div>
+
+                        {/* Prix Final TTC */}
+                        <div className="text-right sm:text-left">
                           <span className="block text-[9px] uppercase font-mono text-zinc-500">
-                            Total HT
+                            Prix Final TTC
                           </span>
-                          <span className="text-xs font-mono font-bold text-[#C9A227]">
-                            {formatMAD(item.totalHT)}
+                          <span className="text-xs font-mono font-bold text-[#C9A227] mt-0.5 inline-block">
+                            {formatMAD(item.finalPriceTTC)}
                           </span>
                         </div>
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Step 2 — Total Produits TTC */}
+              {items.length > 0 && (
+                <div className="bg-[#0a0a0a] border border-[#C9A227]/40 px-4 py-3 flex items-center justify-between">
+                  <span className="text-xs uppercase font-mono font-bold tracking-wider text-[#C9A227]">
+                    Total Produits TTC
+                  </span>
+                  <span className="text-sm font-mono font-bold text-white">
+                    {formatMAD(productsTotalTTC)}
+                  </span>
                 </div>
               )}
 
@@ -982,7 +1089,7 @@ export const QuotationBuilderView: React.FC = () => {
                             {prod.dimensions || 'Standard'}
                           </span>
                           <span className="text-[11px] font-mono text-zinc-300 font-semibold">
-                            {formatMAD(prod.sellingPriceHT)} HT
+                            {formatMAD(getProductSellingPriceTTC(prod, vatRate))} TTC
                           </span>
                         </div>
                       </div>
@@ -1088,7 +1195,7 @@ export const QuotationBuilderView: React.FC = () => {
               {!deliveryIncluded && (
                 <div className="pt-2 border-t border-zinc-800 flex items-center gap-4">
                   <label className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
-                    Montant Forfaitaire Livraison (HT) :
+                    Frais de Livraison TTC :
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -1099,7 +1206,7 @@ export const QuotationBuilderView: React.FC = () => {
                       onChange={e => setDeliveryFee(Math.max(0, Number(e.target.value)))}
                       className="w-36 bg-[#050505] border border-zinc-800 px-3 py-1.5 text-xs text-white font-mono text-right outline-none focus:border-[#C9A227]"
                     />
-                    <span className="text-xs font-mono text-zinc-400">MAD HT</span>
+                    <span className="text-xs font-mono text-zinc-400">MAD TTC</span>
                   </div>
                 </div>
               )}
@@ -1218,8 +1325,13 @@ export const QuotationBuilderView: React.FC = () => {
 
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between text-zinc-400">
-                  <span>Total Produits Mobilier HT</span>
-                  <span className="font-mono text-white font-medium">{formatMAD(productsTotalHT)}</span>
+                  <span>Total Produits TTC</span>
+                  <span className="font-mono text-white font-medium">{formatMAD(productsTotalTTC)}</span>
+                </div>
+
+                <div className="flex justify-between text-zinc-400">
+                  <span>TVA incluse ({(vatRate * 100).toFixed(0)}%)</span>
+                  <span className="font-mono text-white font-medium">{formatMAD(vatAmount)}</span>
                 </div>
 
                 <div className="flex justify-between text-zinc-400">
@@ -1229,22 +1341,12 @@ export const QuotationBuilderView: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="flex justify-between text-zinc-400">
-                  <span>Total HT Soumis à TVA</span>
-                  <span className="font-mono text-white font-medium">{formatMAD(totalHT)}</span>
-                </div>
-
-                <div className="flex justify-between text-zinc-400">
-                  <span>TVA Légale Maroc (20,00%)</span>
-                  <span className="font-mono text-white font-medium">{formatMAD(vatAmount)}</span>
-                </div>
-
                 <div className="pt-3 border-t border-zinc-800 flex justify-between items-baseline">
                   <div>
                     <span className="text-sm font-semibold uppercase tracking-wider text-white block">
-                      Total TTC du Devis
+                      Total TTC
                     </span>
-                    <span className="text-[10px] text-zinc-500">Toutes taxes comprises</span>
+                    <span className="text-[10px] text-zinc-500">Montant final à régler</span>
                   </div>
                   <span className="text-2xl font-light font-mono text-[#C9A227] tracking-tight">
                     {formatMAD(totalTTC)}
@@ -1290,7 +1392,7 @@ export const QuotationBuilderView: React.FC = () => {
                 onClick={handleGoToStep4}
                 className="py-3 px-8 bg-[#C9A227] hover:bg-white text-black text-xs font-bold uppercase tracking-widest flex items-center gap-2 transition-colors cursor-pointer"
               >
-                <span>Aperçu Direct du Devis 3 Pages (04)</span>
+                <span>Aperçu Devis</span>
                 <Check className="w-4 h-4 stroke-[3]" />
               </button>
             </div>
@@ -1334,49 +1436,85 @@ export const QuotationBuilderView: React.FC = () => {
                   <span>Modifier</span>
                 </button>
 
+                {/* Aperçu PDF */}
+                <button
+                  type="button"
+                  disabled={pdfBusy !== null}
+                  onClick={async () => {
+                    if (!isPersistedQuotation(previewQuotation)) {
+                      showToast('Enregistrez le devis avant l’aperçu PDF.', 'error');
+                      return;
+                    }
+                    try {
+                      setPdfBusy('preview');
+                      const win = openQuotationPdfPreview(previewQuotation);
+                      if (!win) {
+                        showToast('Autorisez les pop-ups pour ouvrir l’aperçu PDF.', 'error');
+                      }
+                    } catch {
+                      showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
+                    } finally {
+                      setPdfBusy(null);
+                    }
+                  }}
+                  className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                  title="Ouvrir le PDF dans un nouvel onglet"
+                >
+                  <Eye className="w-3.5 h-3.5 text-[#C9A227]" />
+                  <span>{pdfBusy === 'preview' ? 'Ouverture...' : 'Aperçu'}</span>
+                </button>
+
                 {/* Télécharger PDF */}
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="Télécharger ou imprimer en PDF"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#C9A227]" />
-                  <span>Télécharger PDF</span>
-                </button>
-
-                {/* Imprimer */}
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="Imprimer le devis"
-                >
-                  <Printer className="w-3.5 h-3.5 text-[#C9A227]" />
-                  <span>Imprimer</span>
-                </button>
-
-                {/* Partager */}
-                <button
-                  type="button"
+                  disabled={pdfBusy !== null}
                   onClick={async () => {
-                    if (previewQuotation) {
-                      try {
-                        if (!previewQuotation.publicLinkEnabled) {
-                          await togglePublicLink(previewQuotation.id, true);
-                        }
-                        const url = `${window.location.origin}${window.location.pathname}#/quote/public/${previewQuotation.publicToken}`;
-                        await navigator.clipboard.writeText(url);
-                        showToast('Lien public de consultation copié !');
-                      } catch {
-                        showToast('Lien public prêt');
-                      }
+                    if (!isPersistedQuotation(previewQuotation)) {
+                      showToast('Enregistrez le devis avant le téléchargement.', 'error');
+                      return;
+                    }
+                    try {
+                      setPdfBusy('download');
+                      await downloadQuotationPdf(previewQuotation);
+                    } catch {
+                      showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
+                    } finally {
+                      setPdfBusy(null);
                     }
                   }}
-                  className="py-2 px-4 bg-[#C9A227] hover:bg-white text-black text-xs font-bold uppercase tracking-widest flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                  title="Télécharger le PDF"
                 >
-                  <Share2 className="w-3.5 h-3.5 text-black stroke-[2.5]" />
-                  <span>Partager</span>
+                  <Download className="w-3.5 h-3.5 text-[#C9A227]" />
+                  <span>{pdfBusy === 'download' ? 'Génération...' : 'Télécharger'}</span>
+                </button>
+
+                {/* Partager WhatsApp */}
+                <button
+                  type="button"
+                  disabled={pdfBusy !== null}
+                  onClick={async () => {
+                    if (!isPersistedQuotation(previewQuotation)) {
+                      showToast('Enregistrez le devis avant de le partager.', 'error');
+                      return;
+                    }
+                    try {
+                      setPdfBusy('share');
+                      const payload = await api.shareQuotation(previewQuotation.id);
+                      if (!payload.phoneValid) {
+                        showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
+                      }
+                      window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
+                    } catch (e: any) {
+                      showToast(e?.message || 'Impossible de préparer le partage WhatsApp.', 'error');
+                    } finally {
+                      setPdfBusy(null);
+                    }
+                  }}
+                  className="py-2 px-4 bg-[#25D366] hover:bg-[#1ebe57] text-white text-xs font-bold uppercase tracking-widest flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>{pdfBusy === 'share' ? 'Partage...' : 'Partager'}</span>
                 </button>
               </div>
             </div>

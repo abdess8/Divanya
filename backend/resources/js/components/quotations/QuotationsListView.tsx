@@ -5,6 +5,7 @@ import { Quotation, QuotationStatus } from '../../types';
 import { formatMAD, formatDateFR, calculateValidityDate } from '../../lib/formatters';
 import { QuotationQuickPreviewDrawer } from './QuotationQuickPreviewDrawer';
 import { KpiCard, AppButton, PageHeader } from '../ui';
+import { api } from '../../services/api';
 import {
   Search,
   Plus,
@@ -12,7 +13,7 @@ import {
   Edit3,
   Copy,
   Trash2,
-  Share2,
+  MessageCircle,
   Archive,
   LayoutList,
   Columns3,
@@ -21,7 +22,9 @@ import {
   FileCheck,
   Handshake,
   Scale,
+  Download,
 } from 'lucide-react';
+import { downloadQuotationPdf, openQuotationPdfPreview } from '../../lib/quotationPdf';
 
 interface StatusBadgeProps {
   status: QuotationStatus;
@@ -231,14 +234,13 @@ export const QuotationsListView: React.FC = () => {
 
   const handleShare = async (quote: Quotation) => {
     try {
-      if (!quote.publicLinkEnabled) {
-        await togglePublicLink(quote.id, true);
+      const payload = await api.shareQuotation(quote.id);
+      if (!payload.phoneValid) {
+        showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
       }
-      const url = `${window.location.origin}${window.location.pathname}#/quote/public/${quote.publicToken}`;
-      await navigator.clipboard.writeText(url);
-      showToast('Lien public de consultation copié !');
-    } catch {
-      showToast('Erreur copie de lien', 'error');
+      window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
+    } catch (e: any) {
+      showToast(e?.message || 'Erreur partage WhatsApp', 'error');
     }
   };
 
@@ -452,18 +454,31 @@ export const QuotationsListView: React.FC = () => {
                         >
                           <div className="flex items-center justify-end gap-1">
                             <button
-                              onClick={() => openPreview(quote)}
+                              onClick={() => openQuotationPdfPreview(quote)}
                               className={actionBtnClass}
-                              title="Aperçu"
+                              title="Aperçu PDF"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
                             <button
+                              onClick={async () => {
+                                try {
+                                  await downloadQuotationPdf(quote);
+                                } catch {
+                                  showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
+                                }
+                              }}
+                              className={actionBtnClass}
+                              title="Télécharger le PDF"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                            <button
                               onClick={() => handleShare(quote)}
                               className={actionBtnClass}
-                              title="Partager / copier le lien"
+                              title="Partager via WhatsApp"
                             >
-                              <Share2 className="w-3.5 h-3.5" />
+                              <MessageCircle className="w-3.5 h-3.5" />
                             </button>
                             {isDirectrice && (
                               <>

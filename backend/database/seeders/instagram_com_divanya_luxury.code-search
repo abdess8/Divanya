@@ -1,0 +1,38 @@
+# Query: instagram.com/divanya.luxury
+# ContextLines: 1
+
+7 results - 6 files
+
+backend\database\seeders\CrmDemoSeeder.php:
+  227              'showroom_image' => '/showroom-facade.jpg',
+  228:             'instagram_url' => 'https://instagram.com/divanya.luxury',
+  229              'facebook_url' => 'https://facebook.com/divanyaluxury',
+
+backend\resources\js\components\quotations\LuxuryQuotationView.tsx:
+  677                <a
+  678:                 href={companySettings.instagramUrl || "https://instagram.com/divanya.luxury"}
+  679                  target="_blank"
+
+backend\resources\js\components\quotations\StandardQuotationView.tsx:
+  334              <a
+  335:               href={companySettings.instagramUrl || 'https://instagram.com/divanya.luxury'}
+  336                target="_blank"
+
+  624              <a
+  625:               href={companySettings.instagramUrl || 'https://instagram.com/divanya.luxury'}
+  626                target="_blank"
+
+backend\resources\js\components\settings\SettingsView.tsx:
+  279                  onChange={e => handleChange('instagramUrl', e.target.value)}
+  280:                 placeholder="https://instagram.com/divanya.luxury"
+  281                  className="w-full bg-[#FAF8F3] dark:bg-zinc-800/70 border border-[#E8E5DE] dark:border-zinc-700 rounded-[11px] px-3 py-2 text-[#171717] dark:text-white outline-none focus:border-[#D99A00]"
+
+backend\resources\js\data\initialData.ts:
+  34    showroomImage: "/showroom-facade.jpg",
+  35:   instagramUrl: "https://instagram.com/divanya.luxury",
+  36    facebookUrl: "https://facebook.com/divanyaluxury",
+
+backend\resources\views\pdf\quotations\luxury.blade.php:
+  675      $wa2 = $waDigits($settings->whatsapp_number_2);
+  676:     $instagramUrl = $settings->instagram_url ?: 'https://instagram.com/divanya.luxury';
+  677      $addressDisplay = $settings->address

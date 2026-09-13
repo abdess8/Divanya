@@ -2,6 +2,11 @@ import React from 'react';
 import { Quotation, CompanySettings } from '../../types';
 import { formatMAD, formatDateFR } from '../../lib/formatters';
 import {
+  calculateQuotationItem,
+  calculateQuotationTotals,
+  normalizeQuotationItem,
+} from '../../lib/quotationTotals';
+import {
   Building,
   User,
   CreditCard,
@@ -19,17 +24,28 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
   companySettings,
 }) => {
   const customer = quotation.customer;
-
-  // Calculate product lines total
-  const productsTotalHT = quotation.items.reduce(
-    (acc, item) => acc + Number(item.unitPriceHT) * Number(item.quantity),
-    0
+  const vatRate = quotation.vatRate ?? 0.2;
+  const normalizedItems = (quotation.items || []).map(item =>
+    normalizeQuotationItem(item, vatRate)
   );
-
-  const deliveryFee = quotation.deliveryIncluded ? 0 : (Number(quotation.deliveryFee) || 0);
+  const liveTotals = calculateQuotationTotals(normalizedItems, {
+    deliveryFee: quotation.deliveryFee,
+    deliveryIncluded: quotation.deliveryIncluded,
+    vatRate,
+  });
+  const productsTotalTTC =
+    Number(quotation.productsTotalTTC) > 0
+      ? Number(quotation.productsTotalTTC)
+      : liveTotals.productsTotalTTC;
+  const deliveryFee = Number(quotation.deliveryFee) || 0;
   const isDeliveryIncluded = Boolean(quotation.deliveryIncluded);
+  const deliveryDisplay = isDeliveryIncluded ? 0 : deliveryFee;
   const depositPercent = quotation.depositPercentage || 50;
-  const itemCount = quotation.items?.length || 0;
+  const itemCount = normalizedItems.length;
+  const vatAmount = Number(quotation.vatAmount ?? liveTotals.vatAmount);
+  const totalTTC = Number(quotation.totalTTC ?? liveTotals.totalTTC);
+  const showLegacyGlobalDiscount =
+    Number(quotation.discountPercent || 0) > 0 || Number(quotation.discountAmount || 0) > 0;
 
   // Row sizing for Page 2
   const getRowPaddingClass = () => {
@@ -410,14 +426,16 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
                 <tr className="bg-slate-100 text-slate-700 text-[9.5px] font-bold uppercase tracking-wider border-y border-slate-200">
                   <th className="py-2 px-2 text-center w-[75px]">PHOTO</th>
                   <th className="py-2 px-3 text-left">DÉSIGNATION</th>
-                  <th className="py-2 px-2 text-center w-[125px]">DIMENSIONS</th>
                   <th className="py-2 px-2 text-center w-[45px]">QTÉ</th>
-                  <th className="py-2 px-2 text-right w-[115px]">PRIX UNIT. HT</th>
-                  <th className="py-2 px-3 text-right w-[120px]">TOTAL HT</th>
+                  <th className="py-2 px-2 text-right w-[115px]">PRIX UNIT. TTC</th>
+                  <th className="py-2 px-2 text-center w-[70px]">REMISE %</th>
+                  <th className="py-2 px-3 text-right w-[120px]">PRIX FINAL TTC</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-xs">
-                {quotation.items.map((item, idx) => (
+                {normalizedItems.map((item, idx) => {
+                  const calc = calculateQuotationItem(item, vatRate);
+                  return (
                   <tr key={item.id || idx} className="hover:bg-slate-50 transition-colors">
                     {/* Image Column */}
                     <td className={`${getRowPaddingClass()} px-2 align-middle text-center`}>
@@ -445,32 +463,38 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
                           {item.description}
                         </p>
                       )}
+                      {item.dimensions && (
+                        <p className="text-[10px] text-slate-500 mt-0.5">
+                          Dimensions : {item.dimensions}
+                        </p>
+                      )}
                       <span className="text-[9px] font-mono text-slate-500 block mt-0.5">
                         Réf: {item.reference}
                       </span>
                     </td>
 
-                    {/* Dimensions Column */}
-                    <td className={`${getRowPaddingClass()} px-2 text-center align-middle text-[10.5px] text-slate-600 font-medium whitespace-nowrap`}>
-                      {item.dimensions || '—'}
-                    </td>
-
                     {/* Quantity Column */}
                     <td className={`${getRowPaddingClass()} px-2 text-center align-middle font-bold text-slate-900 text-xs font-mono`}>
-                      {item.quantity}
+                      {calc.quantity}
                     </td>
 
-                    {/* Unit Price HT Column */}
+                    {/* Unit Price TTC Column */}
                     <td className={`${getRowPaddingClass()} px-2 text-right align-middle font-medium text-slate-700 text-xs whitespace-nowrap font-mono`}>
-                      {formatMAD(item.unitPriceHT)}
+                      {formatMAD(calc.unitPriceTTC)}
                     </td>
 
-                    {/* Total HT Column */}
+                    {/* Remise % */}
+                    <td className={`${getRowPaddingClass()} px-2 text-center align-middle font-medium text-slate-700 text-xs font-mono`}>
+                      {calc.discountPercent > 0 ? `${calc.discountPercent} %` : '—'}
+                    </td>
+
+                    {/* Prix Final TTC */}
                     <td className={`${getRowPaddingClass()} px-3 text-right align-middle font-bold text-slate-900 text-xs whitespace-nowrap font-mono`}>
-                      {formatMAD(item.totalHT)}
+                      {formatMAD(calc.finalPriceTTC)}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -499,26 +523,28 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
             {/* Right: Totals Breakdown Box */}
             <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-[8px] p-3.5 space-y-1.5">
               <div className="flex justify-between text-xs font-medium text-slate-600">
-                <span>SOUS-TOTAL PRODUITS HT</span>
-                <span className="font-bold text-slate-900 font-mono">{formatMAD(productsTotalHT)}</span>
+                <span>TOTAL PRODUITS TTC</span>
+                <span className="font-bold text-slate-900 font-mono">{formatMAD(productsTotalTTC)}</span>
+              </div>
+
+              <div className="flex justify-between text-xs font-medium text-slate-600">
+                <span>TVA ({(vatRate * 100).toFixed(0)}%)</span>
+                <span className="font-bold text-slate-900 font-mono">{formatMAD(vatAmount)}</span>
               </div>
 
               <div className="flex justify-between text-xs font-medium text-slate-600">
                 <span>FRAIS DE LIVRAISON</span>
-                <span className={`font-bold font-mono ${isDeliveryIncluded ? 'text-emerald-700' : 'text-slate-900'}`}>
-                  {isDeliveryIncluded ? 'INCLUS' : formatMAD(deliveryFee)}
+                <span className={`font-bold font-mono ${isDeliveryIncluded || deliveryDisplay === 0 ? 'text-emerald-700' : 'text-slate-900'}`}>
+                  {isDeliveryIncluded || deliveryDisplay === 0 ? 'INCLUS' : formatMAD(deliveryDisplay)}
                 </span>
               </div>
 
-              <div className="flex justify-between text-xs font-semibold text-slate-700">
-                <span>TOTAL HT</span>
-                <span className="font-bold text-slate-900 font-mono">{formatMAD(quotation.totalHT)}</span>
-              </div>
-
-              <div className="flex justify-between text-xs font-medium text-slate-600">
-                <span>TVA (20,00%)</span>
-                <span className="font-bold text-slate-900 font-mono">{formatMAD(quotation.vatAmount)}</span>
-              </div>
+              {showLegacyGlobalDiscount && (
+                <div className="flex justify-between text-xs font-medium text-amber-700">
+                  <span>REMISE ({Number(quotation.discountPercent || 0)}%)</span>
+                  <span className="font-bold font-mono">−{formatMAD(Number(quotation.discountAmount || 0))}</span>
+                </div>
+              )}
 
               <div className="border-t border-slate-300 my-1" />
 
@@ -531,7 +557,7 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
                   <span className="text-[8.5px] text-slate-300">Net à payer (Devise MAD)</span>
                 </div>
                 <span className="text-lg font-bold tracking-tight font-mono text-white">
-                  {formatMAD(quotation.totalTTC)}
+                  {formatMAD(totalTTC)}
                 </span>
               </div>
             </div>

@@ -290,10 +290,17 @@ export interface QuotationItem {
   image: string;
   unit: string;
   dimensions?: string;
+  /** @deprecated Legacy HT unit price — kept for backwards compatibility. Prefer unitPriceTTC. */
   unitPriceHT: number;
   quantity: number;
+  /** @deprecated Legacy HT line total — kept for backwards compatibility. Prefer finalPriceTTC. */
   totalHT: number;
+  /** Unit selling price TTC snapshot (historical, independent of catalogue). */
+  unitPriceTTC?: number;
+  /** Per-line commercial discount (0–100). */
   discountPercent?: number;
+  /** quantity × unitPriceTTC × (1 − discountPercent / 100) */
+  finalPriceTTC?: number;
 }
 
 export interface Quotation {
@@ -311,18 +318,37 @@ export interface Quotation {
   status: QuotationStatus;
   visualMode?: QuotationVisualMode; // 'standard' | 'luxury'
   items: QuotationItem[];
+  /** Delivery fee entered as TTC flat amount (not re-taxed). */
   deliveryFee?: number;
   deliveryIncluded?: boolean;
   depositPercentage?: number;
+  /**
+   * @deprecated Global quotation discount — no longer applied on new/edited quotes.
+   * Kept so legacy quotations remain readable.
+   */
+  discountPercent?: number;
+  /** @deprecated See discountPercent. */
+  discountAmount?: number;
+  /** HT equivalent of product TTC (VAT extracted). */
   totalHT: number;
+  /** Sum of line finalPriceTTC after per-line discounts. */
+  productsTotalTTC?: number;
   vatRate: number; // 0.20
+  /** VAT amount included in product TTC (extracted, never added again). */
   vatAmount: number;
+  /** Final customer amount: productsTotalTTC + deliveryTTC. */
   totalTTC: number;
   notes?: string;
   deliveryDelay: string;
   paymentTerms: string;
   publicToken: string;
   publicLinkEnabled: boolean;
+  viewedAt?: string | null;
+  acceptedAt?: string | null;
+  rejectedAt?: string | null;
+  rejectionReason?: string | null;
+  clientStatus?: 'open' | 'accepted' | 'rejected' | 'expired' | string;
+  isExpired?: boolean;
   createdAt: string;
   updatedAt: string;
 }

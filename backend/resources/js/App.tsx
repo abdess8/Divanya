@@ -1,8 +1,19 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useParams,
+} from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { LoginView } from './components/auth/LoginView';
+import { NotFoundView } from './components/NotFoundView';
+import { RequirePermission } from './routing/RequirePermission';
+import { SECTION_PERMISSIONS, paths } from './routing/paths';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 const DashboardView = lazy(() =>
@@ -14,8 +25,8 @@ const ProductsView = lazy(() =>
 const QuotationsListView = lazy(() =>
   import('./components/quotations/QuotationsListView').then(m => ({ default: m.QuotationsListView }))
 );
-const QuotationBuilderView = lazy(() =>
-  import('./components/quotations/QuotationBuilderView').then(m => ({ default: m.QuotationBuilderView }))
+const QuotationBuilderRoute = lazy(() =>
+  import('./components/quotations/QuotationBuilderRoute').then(m => ({ default: m.QuotationBuilderRoute }))
 );
 const QuotationPreviewModal = lazy(() =>
   import('./components/quotations/QuotationPreviewModal').then(m => ({ default: m.QuotationPreviewModal }))
@@ -100,39 +111,8 @@ const ToastOverlay: React.FC = () => {
 };
 
 const MainLayout: React.FC = () => {
-  const { activeSection, isBuilderOpen, previewQuotation, isImportModalOpen } = useApp();
+  const { previewQuotation, isImportModalOpen } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const renderSection = () => {
-    switch (activeSection) {
-      case 'dashboard':
-        return <DashboardView />;
-      case 'products':
-        return <ProductsView />;
-      case 'quotations':
-        return <QuotationsListView />;
-      case 'opportunities':
-        return <OpportunitiesView />;
-      case 'customers':
-        return <CustomersView />;
-      case 'settings':
-        return <SettingsView />;
-      case 'users':
-        return <UsersView />;
-      case 'roles':
-        return <RolesView />;
-      case 'permissions':
-        return <PermissionsView />;
-      case 'finance':
-        return <FinanceView />;
-      case 'appearance':
-        return <AppearanceView />;
-      case 'audit':
-        return <AuditLogsView />;
-      default:
-        return <DashboardView />;
-    }
-  };
 
   return (
     <div className="flex h-screen w-full overflow-hidden relative bg-[var(--color-bg-canvas)] text-[var(--color-text)]">
@@ -143,7 +123,7 @@ const MainLayout: React.FC = () => {
 
         <main className="flex-1 overflow-y-auto bg-[var(--color-bg-canvas)] relative">
           <Suspense fallback={<SectionFallback />}>
-            {isBuilderOpen ? <QuotationBuilderView /> : renderSection()}
+            <Outlet />
           </Suspense>
         </main>
       </div>
@@ -157,7 +137,7 @@ const MainLayout: React.FC = () => {
   );
 };
 
-const AuthenticatedApp: React.FC = () => {
+const AuthenticatedShell: React.FC = () => {
   const { currentUser, isLoading } = useApp();
 
   if (isLoading) {
@@ -168,48 +148,281 @@ const AuthenticatedApp: React.FC = () => {
     );
   }
 
-  return currentUser ? <MainLayout /> : <LoginView />;
-};
-
-export default function App() {
-  // Check for public quotation link in path or hash (e.g. /quote/public/:token or #/quote/public/:token)
-  const [publicToken, setPublicToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    const checkRoute = () => {
-      const path = window.location.pathname;
-      const hash = window.location.hash;
-
-      const publicMatch = path.match(/\/quote\/public\/([a-zA-Z0-9_-]+)/) ||
-                          hash.match(/\/quote\/public\/([a-zA-Z0-9_-]+)/);
-
-      if (publicMatch && publicMatch[1]) {
-        setPublicToken(publicMatch[1]);
-      } else {
-        setPublicToken(null);
-      }
-    };
-
-    checkRoute();
-    window.addEventListener('popstate', checkRoute);
-    window.addEventListener('hashchange', checkRoute);
-    return () => {
-      window.removeEventListener('popstate', checkRoute);
-      window.removeEventListener('hashchange', checkRoute);
-    };
-  }, []);
-
-  if (publicToken) {
+  if (!currentUser) {
     return (
-      <Suspense fallback={<SectionFallback />}>
-        <PublicQuotationView token={publicToken} onExit={() => setPublicToken(null)} />
-      </Suspense>
+      <>
+        <LoginView />
+        <ToastOverlay />
+      </>
     );
   }
 
+  return <Outlet />;
+};
+
+const PublicQuoteRoute: React.FC = () => {
+  const { token } = useParams<{ token: string }>();
+  if (!token) return <Navigate to={paths.dashboard} replace />;
   return (
-    <AppProvider>
-      <AuthenticatedApp />
-    </AppProvider>
+    <PublicQuotationView
+      token={token}
+      onExit={() => {
+        window.history.pushState({}, '', paths.dashboard);
+        window.location.assign(paths.dashboard);
+      }}
+    />
+  );
+};
+
+const AppRoutes: React.FC = () => (
+  <Routes>
+    <Route
+      path="/quote/public/:token"
+      element={
+        <Suspense fallback={<SectionFallback />}>
+          <PublicQuoteRoute />
+        </Suspense>
+      }
+    />
+
+    <Route element={<AuthenticatedShell />}>
+      <Route element={<MainLayout />}>
+        <Route
+          index
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.dashboard.anyOf}>
+              <DashboardView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="clients"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.customers.anyOf}>
+              <CustomersView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="clients/:id"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.customers.anyOf}>
+              <CustomersView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="produits"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.products.anyOf}>
+              <ProductsView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="produits/:id"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.products.anyOf}>
+              <ProductsView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="opportunites"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.opportunities.anyOf}>
+              <OpportunitiesView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="opportunites/:id"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.opportunities.anyOf}>
+              <OpportunitiesView />
+            </RequirePermission>
+          }
+        />
+
+        <Route
+          path="devis"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.quotations.anyOf}>
+              <QuotationsListView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="devis/nouveau"
+          element={
+            <RequirePermission anyOf={['quotations.create']}>
+              <QuotationBuilderRoute mode="create" />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="devis/:reference/edit"
+          element={
+            <RequirePermission anyOf={['quotations.update', 'quotations.update_assigned', 'quotations.create']}>
+              <QuotationBuilderRoute mode="edit" />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="devis/:reference"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.quotations.anyOf}>
+              <QuotationBuilderRoute mode="show" />
+            </RequirePermission>
+          }
+        />
+
+        <Route
+          path="users"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.users.anyOf}>
+              <UsersView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="users/create"
+          element={
+            <RequirePermission anyOf={['users.create']}>
+              <UsersView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="users/:id"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.users.anyOf}>
+              <UsersView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="users/:id/edit"
+          element={
+            <RequirePermission anyOf={['users.update']}>
+              <UsersView />
+            </RequirePermission>
+          }
+        />
+
+        <Route
+          path="roles"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.roles.anyOf}>
+              <RolesView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="roles/create"
+          element={
+            <RequirePermission anyOf={['roles.create']}>
+              <RolesView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="roles/:id"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.roles.anyOf}>
+              <RolesView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="roles/:id/edit"
+          element={
+            <RequirePermission anyOf={['roles.update']}>
+              <RolesView />
+            </RequirePermission>
+          }
+        />
+
+        <Route
+          path="permissions"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.permissions.anyOf}>
+              <PermissionsView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="permissions/create"
+          element={
+            <RequirePermission anyOf={['permissions.create']}>
+              <PermissionsView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="permissions/:id"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.permissions.anyOf}>
+              <PermissionsView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="permissions/:id/edit"
+          element={
+            <RequirePermission anyOf={['permissions.update']}>
+              <PermissionsView />
+            </RequirePermission>
+          }
+        />
+
+        <Route path="finance" element={<Navigate to={paths.financeTab('taxes')} replace />} />
+        <Route
+          path="finance/:tab"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.finance.anyOf}>
+              <FinanceView />
+            </RequirePermission>
+          }
+        />
+
+        <Route
+          path="entreprise"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.settings.anyOf}>
+              <SettingsView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="apparence"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.appearance.anyOf}>
+              <AppearanceView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="audit"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.audit.anyOf}>
+              <AuditLogsView />
+            </RequirePermission>
+          }
+        />
+
+        <Route path="*" element={<NotFoundView />} />
+      </Route>
+    </Route>
+  </Routes>
+);
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppProvider>
+        <AppRoutes />
+      </AppProvider>
+    </BrowserRouter>
   );
 }

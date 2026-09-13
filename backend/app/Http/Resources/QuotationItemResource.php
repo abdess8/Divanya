@@ -19,7 +19,10 @@ class QuotationItemResource extends JsonResource
             'unit' => $this->unit,
             'dimensions' => $this->whenNotNull($this->dimensions),
             'unitPriceHT' => $this->unit_price_ht,
+            'unitPriceTTC' => (float) ($this->unit_price_ttc ?? 0),
             'quantity' => $this->quantity,
+            'discountPercent' => (float) ($this->discount_percent ?? 0),
+            'finalPriceTTC' => (float) ($this->final_price_ttc ?? 0),
             'totalHT' => $this->total_ht,
         ];
     }
