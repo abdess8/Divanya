@@ -42,7 +42,6 @@ import {
   isPersistedQuotation,
   openQuotationPdfPreview,
 } from '../../lib/quotationPdf';
-import { api } from '../../services/api';
 import { WhatsAppButton } from '../ui';
 
 export const QuotationBuilderView: React.FC = () => {
@@ -59,6 +58,7 @@ export const QuotationBuilderView: React.FC = () => {
     currentUser,
     showToast,
     prepareBuilder,
+    shareQuotationWhatsApp,
   } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
@@ -370,21 +370,31 @@ export const QuotationBuilderView: React.FC = () => {
       let savedQuote: Quotation;
       if (editingQuotation && editingQuotation.id) {
         savedQuote = await updateQuotation(editingQuotation.id, quoteData);
-        if (!silent) showToast('Devis sauvegardé.');
       } else {
         savedQuote = await createQuotation(quoteData);
-        if (!silent) showToast('Devis sauvegardé.');
         prepareBuilder(savedQuote);
-        navigate(paths.quotationEdit(savedQuote.quotationNumber), {
-          replace: true,
-          state: { restoreStep: options?.restoreStep ?? currentStep },
-        });
+        if (silent) {
+          navigate(paths.quotationEdit(savedQuote.quotationNumber), {
+            replace: true,
+            state: { restoreStep: options?.restoreStep ?? currentStep },
+          });
+        }
       }
 
       setLastSavedQuotation(savedQuote);
+
+      if (!silent) {
+        showToast('Devis sauvegardé.');
+        navigate(paths.quotations);
+      }
+
       return savedQuote;
     } catch (e: any) {
-      showToast(e.message || 'Erreur lors de l\'enregistrement du devis', 'error');
+      showToast(
+        e.message ||
+          'Impossible de sauvegarder le devis. Veuillez vérifier les informations saisies.',
+        'error',
+      );
       return null;
     } finally {
       setSaveBusy(false);
@@ -495,7 +505,7 @@ export const QuotationBuilderView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
           <button
             onClick={() => handleSave(false)}
             disabled={saveBusy}
@@ -505,13 +515,96 @@ export const QuotationBuilderView: React.FC = () => {
             {saveBusy ? 'Sauvegarde...' : 'Sauvegarder'}
           </button>
           <button
-            onClick={handleGoToStep4}
-            disabled={saveBusy}
+            onClick={async () => {
+              if (currentStep !== 4) {
+                await handleGoToStep4();
+                return;
+              }
+              if (!isPersistedQuotation(previewQuotation)) {
+                showToast('Enregistrez le devis avant l’aperçu PDF.', 'error');
+                return;
+              }
+              try {
+                setPdfBusy('preview');
+                const win = openQuotationPdfPreview(previewQuotation);
+                if (!win) {
+                  showToast('Autorisez les pop-ups pour ouvrir l’aperçu PDF.', 'error');
+                }
+              } catch {
+                showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
+              } finally {
+                setPdfBusy(null);
+              }
+            }}
+            disabled={saveBusy || pdfBusy !== null}
             className="py-2 px-4 bg-[#C9A227] hover:bg-white text-black text-xs font-bold uppercase tracking-widest rounded-none shadow-none flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
             <Eye className="w-3.5 h-3.5 text-black stroke-[2.5]" />
-            <span>Aperçu Devis</span>
+            <span>{pdfBusy === 'preview' ? 'Ouverture...' : 'Aperçu Devis'}</span>
           </button>
+
+          {currentStep === 4 && (
+            <>
+              {/* <button
+                type="button"
+                onClick={() => setCurrentStep(2)}
+                className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5 text-[#C9A227]" />
+                <span>Modifier</span>
+              </button> */}
+              <button
+                type="button"
+                disabled={pdfBusy !== null}
+                onClick={async () => {
+                  if (!isPersistedQuotation(previewQuotation)) {
+                    showToast('Enregistrez le devis avant le téléchargement.', 'error');
+                    return;
+                  }
+                  try {
+                    setPdfBusy('download');
+                    await downloadQuotationPdf(previewQuotation);
+                  } catch {
+                    showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
+                  } finally {
+                    setPdfBusy(null);
+                  }
+                }}
+                className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                title="Télécharger le PDF"
+              >
+                <Download className="w-3.5 h-3.5 text-[#C9A227]" />
+                <span>{pdfBusy === 'download' ? 'Génération...' : 'Télécharger'}</span>
+              </button>
+              <WhatsAppButton
+                busy={pdfBusy === 'share'}
+                disabled={pdfBusy !== null && pdfBusy !== 'share'}
+                className="rounded-none tracking-widest"
+                onClick={async () => {
+                  if (!isPersistedQuotation(previewQuotation)) {
+                    showToast('Enregistrez le devis avant de le partager.', 'error');
+                    return;
+                  }
+                  try {
+                    setPdfBusy('share');
+                    const payload = await shareQuotationWhatsApp(previewQuotation.id);
+                    if (!payload.phoneValid) {
+                      showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
+                    }
+                    if (payload.status) {
+                      setLastSavedQuotation(prev =>
+                        prev ? { ...prev, status: payload.status as Quotation['status'] } : prev,
+                      );
+                    }
+                  } catch (e: any) {
+                    showToast(e?.message || 'Impossible de préparer le partage WhatsApp.', 'error');
+                  } finally {
+                    setPdfBusy(null);
+                  }
+                }}
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -1433,98 +1526,7 @@ export const QuotationBuilderView: React.FC = () => {
         {/* ============================================================ */}
         {currentStep === 4 && (
           <div className="space-y-6">
-            {/* Top Interactive Actions Toolbar for Step 4 */}
-            <div className="no-print bg-[#0a0a0a] border border-zinc-800 p-3 sm:p-4 flex flex-wrap items-center justify-end gap-2 sm:gap-3 sticky top-16 z-30 shadow-xl">
-                {/* Modifier */}
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(2)}
-                  className="py-2 px-3.5 bg-[#C9A227] hover:bg-white text-black text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Modifier</span>
-                </button>
-
-                {/* Aperçu PDF */}
-                <button
-                  type="button"
-                  disabled={pdfBusy !== null}
-                  onClick={async () => {
-                    if (!isPersistedQuotation(previewQuotation)) {
-                      showToast('Enregistrez le devis avant l’aperçu PDF.', 'error');
-                      return;
-                    }
-                    try {
-                      setPdfBusy('preview');
-                      const win = openQuotationPdfPreview(previewQuotation);
-                      if (!win) {
-                        showToast('Autorisez les pop-ups pour ouvrir l’aperçu PDF.', 'error');
-                      }
-                    } catch {
-                      showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
-                    } finally {
-                      setPdfBusy(null);
-                    }
-                  }}
-                  className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-                  title="Ouvrir le PDF dans un nouvel onglet"
-                >
-                  <Eye className="w-3.5 h-3.5 text-[#C9A227]" />
-                  <span>{pdfBusy === 'preview' ? 'Ouverture...' : 'Aperçu Devis'}</span>
-                </button>
-
-                {/* Télécharger PDF */}
-                <button
-                  type="button"
-                  disabled={pdfBusy !== null}
-                  onClick={async () => {
-                    if (!isPersistedQuotation(previewQuotation)) {
-                      showToast('Enregistrez le devis avant le téléchargement.', 'error');
-                      return;
-                    }
-                    try {
-                      setPdfBusy('download');
-                      await downloadQuotationPdf(previewQuotation);
-                    } catch {
-                      showToast('Impossible de générer le devis. Veuillez réessayer.', 'error');
-                    } finally {
-                      setPdfBusy(null);
-                    }
-                  }}
-                  className="py-2 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-                  title="Télécharger le PDF"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#C9A227]" />
-                  <span>{pdfBusy === 'download' ? 'Génération...' : 'Télécharger'}</span>
-                </button>
-
-                {/* Partager WhatsApp */}
-                <WhatsAppButton
-                  busy={pdfBusy === 'share'}
-                  disabled={pdfBusy !== null && pdfBusy !== 'share'}
-                  className="rounded-none tracking-widest"
-                  onClick={async () => {
-                    if (!isPersistedQuotation(previewQuotation)) {
-                      showToast('Enregistrez le devis avant de le partager.', 'error');
-                      return;
-                    }
-                    try {
-                      setPdfBusy('share');
-                      const payload = await api.shareQuotation(previewQuotation.id);
-                      if (!payload.phoneValid) {
-                        showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
-                      }
-                      window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
-                    } catch (e: any) {
-                      showToast(e?.message || 'Impossible de préparer le partage WhatsApp.', 'error');
-                    } finally {
-                      setPdfBusy(null);
-                    }
-                  }}
-                />
-            </div>
-
-            {/* DIRECT 2-PAGE VIEW CONTAINER */}
+            {/* DIRECT 2-PAGE VIEW CONTAINER — actions live in the top header row */}
             <div className="bg-[#050505] p-2 sm:p-6 overflow-x-auto flex justify-center">
               <Quotation3PageDocument
                 quotation={previewQuotation}

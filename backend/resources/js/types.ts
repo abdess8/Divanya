@@ -277,7 +277,7 @@ export interface Opportunity {
   archived?: boolean;
 }
 
-export type QuotationStatus = 'Brouillon' | 'Envoyé' | 'Négociation' | 'Accepté' | 'Refusé' | 'Expiré';
+export type QuotationStatus = 'Brouillon' | 'Envoyé' | 'Négociation' | 'Accepté' | 'Refusé' | 'Expiré' | 'Annulé';
 
 export type QuotationVisualMode = 'standard' | 'luxury';
 

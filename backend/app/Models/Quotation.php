@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasAssignedVisibility;
 use App\Models\Concerns\HasStringPrimaryKey;
+use App\Support\QuotationStatus;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,7 +38,7 @@ class Quotation extends Model
 
     public function isExpired(): bool
     {
-        if ($this->status === 'Expiré') {
+        if ($this->status === QuotationStatus::EXPIRE) {
             return true;
         }
 
@@ -52,7 +53,7 @@ class Quotation extends Model
 
     public function clientDecisionLocked(): bool
     {
-        return in_array($this->status, ['Accepté', 'Refusé', 'Expiré'], true)
+        return in_array($this->status, [QuotationStatus::ACCEPTE, QuotationStatus::REFUSE, QuotationStatus::EXPIRE], true)
             || $this->accepted_at !== null
             || $this->rejected_at !== null
             || $this->isExpired();
@@ -60,10 +61,10 @@ class Quotation extends Model
 
     public function publicStatusLabel(): string
     {
-        if ($this->status === 'Accepté' || $this->accepted_at) {
+        if ($this->status === QuotationStatus::ACCEPTE || $this->accepted_at) {
             return 'accepted';
         }
-        if ($this->status === 'Refusé' || $this->rejected_at) {
+        if ($this->status === QuotationStatus::REFUSE || $this->rejected_at) {
             return 'rejected';
         }
         if ($this->isExpired()) {

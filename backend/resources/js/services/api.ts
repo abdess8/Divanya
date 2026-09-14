@@ -381,6 +381,12 @@ class ApiService {
     return this.parse<Quotation[]>(res, 'Impossible de charger les devis.');
   }
 
+  async getQuotationUpdates(since?: string): Promise<{ quotations: Quotation[]; serverTime: string }> {
+    const qs = since ? `?since=${encodeURIComponent(since)}` : '';
+    const res = await this.request(`/api/quotations/updates${qs}`);
+    return this.parse(res, 'Impossible de synchroniser les devis.');
+  }
+
   async getPublicQuotation(token: string): Promise<{ quotation: Quotation; companySettings: CompanySettings }> {
     const res = await this.request(`/api/quotations/public/${token}`);
     return this.parse(res, 'Ce lien de devis est invalide ou a été révoqué.');
@@ -430,6 +436,7 @@ class ApiService {
     publicToken: string;
     publicLinkEnabled: boolean;
     status: string;
+    statusChanged?: boolean;
   }> {
     const res = await this.request(`/api/quotations/${id}/share`, { method: 'POST' });
     return this.parse(res, 'Impossible de préparer le partage WhatsApp.');

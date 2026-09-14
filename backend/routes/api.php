@@ -66,6 +66,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::delete('/opportunities/{opportunity}', [OpportunityController::class, 'destroy'])->middleware('permission:opportunities.delete');
 
     Route::get('/quotations', [QuotationController::class, 'index'])->middleware('permission:quotations.read,quotations.read_assigned');
+    Route::get('/quotations/updates', [QuotationController::class, 'updates'])->middleware('permission:quotations.read,quotations.read_assigned');
     Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])->middleware('permission:quotations.read,quotations.read_assigned');
     Route::post('/quotations', [QuotationController::class, 'store'])->middleware('permission:quotations.create');
     Route::put('/quotations/{quotation}', [QuotationController::class, 'update'])->middleware('permission:quotations.update,quotations.update_assigned');

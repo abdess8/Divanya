@@ -27,7 +27,7 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'accept' | 'reject' | 'download' | null>(null);
-  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'accept' | 'reject' | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
@@ -107,11 +107,12 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
     setTimeout(() => setBusy(null), 800);
   };
 
-  const handleAccept = async () => {
+  const handleAcceptConfirm = async () => {
     try {
       setBusy('accept');
       const res = await api.acceptPublicQuotation(token);
       setQuotation(res.quotation);
+      setConfirmAction(null);
       setActionMessage('Devis accepté');
     } catch (err: any) {
       const msg = err instanceof ApiError ? err.message : err?.message;
@@ -133,16 +134,24 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
     window.location.href = 'https://divanya.ma/';
   };
 
-  const handleReject = async () => {
+  const handleRejectConfirm = async () => {
     try {
       setBusy('reject');
       const res = await api.rejectPublicQuotation(token, rejectReason.trim() || undefined);
       setQuotation(res.quotation);
-      setShowRejectModal(false);
+      setConfirmAction(null);
       setActionMessage('Devis refusé');
     } catch (err: any) {
       const msg = err instanceof ApiError ? err.message : err?.message;
       setActionMessage(msg || 'Impossible de refuser ce devis.');
+      if (err?.status === 409 || err?.status === 422) {
+        try {
+          const data = await api.getPublicQuotation(token);
+          setQuotation(data.quotation);
+        } catch {
+          /* ignore */
+        }
+      }
     } finally {
       setBusy(null);
     }
@@ -212,15 +221,18 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
               {!locked && (
                 <>
                   <button
-                    onClick={handleAccept}
+                    onClick={() => setConfirmAction('accept')}
                     disabled={busy !== null}
                     className="btn-gold-cta py-2 px-4 text-xs font-bold uppercase tracking-widest flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{busy === 'accept' ? 'Confirmation...' : 'Accepter le devis'}</span>
+                    <span>Accepter le devis</span>
                   </button>
                   <button
-                    onClick={() => setShowRejectModal(true)}
+                    onClick={() => {
+                      setRejectReason('');
+                      setConfirmAction('reject');
+                    }}
                     disabled={busy !== null}
                     className="py-2 px-4 bg-white border border-rose-300 text-rose-700 text-xs font-bold uppercase tracking-widest rounded-[11px] flex items-center gap-1.5 cursor-pointer hover:bg-rose-50 disabled:opacity-60"
                   >
@@ -267,33 +279,71 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
         </div>
       </footer>
 
-      {showRejectModal && (
+      {confirmAction === 'accept' && (
         <div className="fixed inset-0 z-50 bg-[#2E2A25]/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white border border-[#E9DFCE] rounded-[16px] p-6 max-w-md w-full space-y-4 shadow-xl">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#2E2A25]">Refuser le devis</h3>
-            <p className="text-xs text-[#8B8172]">Motif du refus (optionnel)</p>
-            <textarea
-              value={rejectReason}
-              onChange={e => setRejectReason(e.target.value)}
-              rows={4}
-              className="w-full border border-[#E9DFCE] rounded-[11px] p-3 text-xs text-[#2E2A25] outline-none focus:border-[#C9A44A]"
-              placeholder="Indiquez un motif si vous le souhaitez…"
-            />
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#2E2A25]">Êtes-vous sûr ?</h3>
+            <p className="text-xs text-[#8B8172] leading-relaxed">
+              Êtes-vous sûr de vouloir accepter ce devis ?
+              <br />
+              Cette action confirmera votre accord sur la proposition commerciale.
+            </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowRejectModal(false)}
-                className="py-2 px-4 border border-[#E9DFCE] rounded-[11px] text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                onClick={() => setConfirmAction(null)}
+                disabled={busy === 'accept'}
+                className="py-2 px-4 border border-[#E9DFCE] rounded-[11px] text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-60"
               >
-                Annuler
+                Retour
               </button>
               <button
                 type="button"
-                onClick={handleReject}
+                onClick={handleAcceptConfirm}
+                disabled={busy === 'accept'}
+                className="btn-gold-cta py-2 px-4 text-xs font-bold uppercase tracking-widest cursor-pointer disabled:opacity-60"
+              >
+                {busy === 'accept' ? 'Acceptation...' : 'Oui'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmAction === 'reject' && (
+        <div className="fixed inset-0 z-50 bg-[#2E2A25]/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E9DFCE] rounded-[16px] p-6 max-w-md w-full space-y-4 shadow-xl">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#2E2A25]">Êtes-vous sûr ?</h3>
+            <p className="text-xs text-[#8B8172]">
+              Êtes-vous sûr de vouloir refuser ce devis ?
+            </p>
+            <div>
+              <p className="text-xs text-[#8B8172] mb-2">Motif du refus (optionnel)</p>
+              <textarea
+                value={rejectReason}
+                onChange={e => setRejectReason(e.target.value)}
+                rows={4}
+                disabled={busy === 'reject'}
+                className="w-full border border-[#E9DFCE] rounded-[11px] p-3 text-xs text-[#2E2A25] outline-none focus:border-[#C9A44A] disabled:opacity-60"
+                placeholder="Indiquez un motif si vous le souhaitez…"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                disabled={busy === 'reject'}
+                className="py-2 px-4 border border-[#E9DFCE] rounded-[11px] text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-60"
+              >
+                Retour
+              </button>
+              <button
+                type="button"
+                onClick={handleRejectConfirm}
                 disabled={busy === 'reject'}
                 className="py-2 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-[11px] text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
               >
-                {busy === 'reject' ? 'Confirmation...' : 'Confirmer le refus'}
+                {busy === 'reject' ? 'Confirmation...' : 'Oui'}
               </button>
             </div>
           </div>

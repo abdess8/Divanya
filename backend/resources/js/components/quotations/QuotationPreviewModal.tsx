@@ -29,6 +29,8 @@ export const QuotationPreviewModal: React.FC = () => {
     openBuilder,
     showToast,
     companySettings,
+    shareQuotationWhatsApp,
+    patchQuotationLocal,
   } = useApp();
 
   const [zoom, setZoom] = useState<number>(0.9);
@@ -67,6 +69,13 @@ export const QuotationPreviewModal: React.FC = () => {
     try {
       setBusy('share');
       const payload = await api.shareQuotation(activeQuotationForPreview.id);
+      if (payload.status) {
+        patchQuotationLocal(activeQuotationForPreview.id, {
+          status: payload.status as any,
+          publicLinkEnabled: payload.publicLinkEnabled,
+          publicToken: payload.publicToken,
+        });
+      }
       setShareUrl(payload.publicUrl);
       setShowShareModal(true);
       return payload;
@@ -79,12 +88,19 @@ export const QuotationPreviewModal: React.FC = () => {
   };
 
   const handleWhatsAppShare = async () => {
-    const payload = await prepareShare();
-    if (!payload) return;
-    if (!payload.phoneValid) {
-      showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
+    try {
+      setBusy('share');
+      const payload = await shareQuotationWhatsApp(activeQuotationForPreview.id);
+      setShareUrl(payload.publicUrl);
+      setShowShareModal(true);
+      if (!payload.phoneValid) {
+        showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
+      }
+    } catch (e: any) {
+      showToast(e?.message || 'Impossible de préparer le partage WhatsApp.', 'error');
+    } finally {
+      setBusy(null);
     }
-    window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleCopyShareLink = async () => {

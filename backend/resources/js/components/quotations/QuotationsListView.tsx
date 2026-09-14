@@ -6,7 +6,6 @@ import { formatMAD, formatDateFR, calculateValidityDate } from '../../lib/format
 import { QuotationQuickPreviewDrawer } from './QuotationQuickPreviewDrawer';
 import { KpiCard, AppButton, PageHeader, ConfirmDeleteModal, WhatsAppIcon } from '../ui';
 import { useConfirmDelete } from '../../hooks/useConfirmDelete';
-import { api } from '../../services/api';
 import {
   Search,
   Plus,
@@ -47,21 +46,21 @@ const statusTheme: Record<QuotationStatus, { label: string; dot: string; bg: str
     text: 'text-sky-800 dark:text-sky-300',
   },
   Négociation: {
-    label: 'En négociation',
+    label: 'Négociation',
     dot: 'bg-amber-500',
     bg: 'bg-amber-50 dark:bg-amber-950/30',
     border: 'border-amber-200 dark:border-amber-800',
     text: 'text-amber-800 dark:text-amber-300',
   },
   Accepté: {
-    label: 'Accepté & Validé',
+    label: 'Accepté',
     dot: 'bg-emerald-500',
     bg: 'bg-emerald-50 dark:bg-emerald-950/30',
     border: 'border-emerald-200 dark:border-emerald-800',
     text: 'text-emerald-800 dark:text-emerald-300',
   },
   Refusé: {
-    label: 'Non retenu',
+    label: 'Refusé',
     dot: 'bg-rose-500',
     bg: 'bg-rose-50 dark:bg-rose-950/30',
     border: 'border-rose-200 dark:border-rose-800',
@@ -73,6 +72,13 @@ const statusTheme: Record<QuotationStatus, { label: string; dot: string; bg: str
     bg: 'bg-zinc-100 dark:bg-zinc-800',
     border: 'border-zinc-200 dark:border-zinc-700',
     text: 'text-zinc-600 dark:text-zinc-400',
+  },
+  Annulé: {
+    label: 'Annulé',
+    dot: 'bg-zinc-500',
+    bg: 'bg-zinc-100 dark:bg-zinc-800',
+    border: 'border-zinc-300 dark:border-zinc-700',
+    text: 'text-zinc-700 dark:text-zinc-300',
   },
 };
 
@@ -148,10 +154,11 @@ export const QuotationsListView: React.FC = () => {
     quotations,
     openPreview,
     openBuilder,
+    prepareBuilder,
     duplicateQuotation,
     deleteQuotation,
     updateQuotation,
-    togglePublicLink,
+    shareQuotationWhatsApp,
     showToast,
     globalSearch,
   } = useApp();
@@ -166,6 +173,14 @@ export const QuotationsListView: React.FC = () => {
   const [selectedQuotationForDrawer, setSelectedQuotationForDrawer] = useState<Quotation | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const deleteConfirm = useConfirmDelete();
+
+  useEffect(() => {
+    if (!selectedQuotationForDrawer) return;
+    const fresh = quotations.find(q => q.id === selectedQuotationForDrawer.id);
+    if (fresh && fresh !== selectedQuotationForDrawer) {
+      setSelectedQuotationForDrawer(fresh);
+    }
+  }, [quotations, selectedQuotationForDrawer]);
 
   const totalCount = quotations.length;
   const totalValueTTC = quotations.reduce((acc, q) => acc + (q.totalTTC || 0), 0);
@@ -199,8 +214,9 @@ export const QuotationsListView: React.FC = () => {
 
   const handleDuplicate = async (id: string) => {
     try {
-      await duplicateQuotation(id);
-      showToast('Devis dupliqué avec succès');
+      const copy = await duplicateQuotation(id);
+      prepareBuilder(copy);
+      openBuilder(copy);
     } catch (e: any) {
       showToast(e.message || 'Erreur duplication', 'error');
     }
@@ -233,11 +249,15 @@ export const QuotationsListView: React.FC = () => {
 
   const handleShare = async (quote: Quotation) => {
     try {
-      const payload = await api.shareQuotation(quote.id);
+      const payload = await shareQuotationWhatsApp(quote.id);
       if (!payload.phoneValid) {
         showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
       }
-      window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
+      if (selectedQuotationForDrawer?.id === quote.id && payload.status) {
+        setSelectedQuotationForDrawer(prev =>
+          prev ? { ...prev, status: payload.status as QuotationStatus, publicLinkEnabled: true } : null,
+        );
+      }
     } catch (e: any) {
       showToast(e?.message || 'Erreur partage WhatsApp', 'error');
     }

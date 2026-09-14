@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\QuotationStatus;
 use Illuminate\Validation\Rule;
 
 class QuotationRequest extends CrmFormRequest
@@ -21,7 +22,7 @@ class QuotationRequest extends CrmFormRequest
             'deliveryLocation' => ['nullable', 'string', 'max:255'],
             'date' => ['nullable', 'string', 'max:100'],
             'validityDays' => ['nullable', 'integer', 'between:1,365'],
-            'status' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'string', Rule::in(QuotationStatus::ALL)],
             'visualMode' => ['nullable', 'string', 'max:50'],
             'items' => [$creating ? 'required' : 'sometimes', 'array', 'min:1', 'max:200'],
             'items.*.id' => ['nullable', 'string', 'max:100'],

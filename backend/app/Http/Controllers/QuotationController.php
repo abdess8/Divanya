@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\QuotationStatusUpdated;
 use App\Http\Requests\PublicLinkRequest;
 use App\Http\Requests\QuotationRequest;
 use App\Http\Resources\CompanySettingResource;
@@ -12,15 +13,22 @@ use App\Models\Quotation;
 use App\Services\AuditService;
 use App\Services\QuotationPdfService;
 use App\Services\QuotationService;
+use App\Services\QuotationStatusService;
+use App\Support\QuotationStatus;
 use App\Support\WhatsAppPhone;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class QuotationController extends Controller
 {
     public function __construct(
         private readonly QuotationService $quotations,
+        private readonly QuotationStatusService $statuses,
         private readonly AuditService $audit,
         private readonly QuotationPdfService $pdf,
     ) {}
@@ -38,6 +46,34 @@ class QuotationController extends Controller
                     ->get()
             )->resolve()
         );
+    }
+
+    /**
+     * Lightweight sync for CRM real-time status (poll). RBAC via visibleTo.
+     */
+    public function updates(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Quotation::class);
+
+        $since = $request->query('since');
+        $query = Quotation::query()
+            ->visibleTo($request->user(), 'quotations')
+            ->with(['customer', 'commercial', 'items']);
+
+        if (is_string($since) && $since !== '') {
+            try {
+                $query->where('updated_at', '>', Carbon::parse($since));
+            } catch (\Throwable) {
+                // ignore invalid since — return recent set
+            }
+        }
+
+        $rows = $query->orderByDesc('updated_at')->limit(100)->get();
+
+        return response()->json([
+            'quotations' => QuotationResource::collection($rows)->resolve(),
+            'serverTime' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
+        ]);
     }
 
     public function show(Quotation $quotation): JsonResponse
@@ -115,36 +151,38 @@ class QuotationController extends Controller
             return response()->json(['error' => 'Ce lien de devis est invalide ou a été révoqué.'], 404);
         }
 
-        if ($quotation->status === 'Accepté' || $quotation->accepted_at) {
-            return response()->json(['error' => 'Devis accepté', 'clientStatus' => 'accepted'], 409);
+        try {
+            $previous = (string) $quotation->status;
+            $result = $this->statuses->acceptPublic($quotation, $request);
+            $fresh = $result['quotation'];
+
+            $this->audit->recordClient(
+                $request,
+                'Devis accepté',
+                'Devis',
+                $fresh->id,
+                "Client accepted quotation {$fresh->quotation_number}",
+            );
+
+            QuotationStatusUpdated::dispatch($fresh, $previous, QuotationStatus::ACCEPTE, 'public_accept');
+
+            return response()->json([
+                'success' => true,
+                'clientStatus' => $result['clientStatus'],
+                'quotation' => (new PublicQuotationResource($fresh))->resolve(),
+            ]);
+        } catch (ConflictHttpException $e) {
+            $status = str_contains($e->getMessage(), 'refusé') ? 'rejected' : 'accepted';
+
+            return response()->json(['error' => $e->getMessage(), 'clientStatus' => $status], 409);
+        } catch (HttpException $e) {
+            return response()->json(['error' => $e->getMessage(), 'clientStatus' => 'expired'], $e->getStatusCode());
+        } catch (ValidationException $e) {
+            return response()->json([
+                'error' => collect($e->errors())->flatten()->first() ?: 'Action impossible.',
+                'clientStatus' => $quotation->publicStatusLabel(),
+            ], 422);
         }
-
-        if ($quotation->status === 'Refusé' || $quotation->rejected_at) {
-            return response()->json(['error' => 'Devis refusé', 'clientStatus' => 'rejected'], 409);
-        }
-
-        if ($quotation->isExpired()) {
-            if ($quotation->status !== 'Expiré') {
-                $quotation->update(['status' => 'Expiré']);
-            }
-
-            return response()->json(['error' => 'Devis expiré', 'clientStatus' => 'expired'], 422);
-        }
-
-        $quotation->update([
-            'status' => 'Accepté',
-            'accepted_at' => now(),
-            'rejected_at' => null,
-            'rejection_reason' => null,
-            'client_action_ip' => $request->ip(),
-            'client_action_user_agent' => substr((string) $request->userAgent(), 0, 500),
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'clientStatus' => 'accepted',
-            'quotation' => (new PublicQuotationResource($quotation->fresh(['customer', 'items'])))->resolve(),
-        ]);
     }
 
     public function publicReject(Request $request, string $token): JsonResponse
@@ -154,40 +192,43 @@ class QuotationController extends Controller
             return response()->json(['error' => 'Ce lien de devis est invalide ou a été révoqué.'], 404);
         }
 
-        if ($quotation->status === 'Accepté' || $quotation->accepted_at) {
-            return response()->json(['error' => 'Devis accepté', 'clientStatus' => 'accepted'], 409);
-        }
-
-        if ($quotation->status === 'Refusé' || $quotation->rejected_at) {
-            return response()->json(['error' => 'Devis refusé', 'clientStatus' => 'rejected'], 409);
-        }
-
-        if ($quotation->isExpired()) {
-            if ($quotation->status !== 'Expiré') {
-                $quotation->update(['status' => 'Expiré']);
-            }
-
-            return response()->json(['error' => 'Devis expiré', 'clientStatus' => 'expired'], 422);
-        }
-
         $data = $request->validate([
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $quotation->update([
-            'status' => 'Refusé',
-            'rejected_at' => now(),
-            'rejection_reason' => $data['reason'] ?? null,
-            'accepted_at' => null,
-            'client_action_ip' => $request->ip(),
-            'client_action_user_agent' => substr((string) $request->userAgent(), 0, 500),
-        ]);
+        try {
+            $previous = (string) $quotation->status;
+            $result = $this->statuses->rejectPublic($quotation, $request, $data['reason'] ?? null);
+            $fresh = $result['quotation'];
 
-        return response()->json([
-            'success' => true,
-            'clientStatus' => 'rejected',
-            'quotation' => (new PublicQuotationResource($quotation->fresh(['customer', 'items'])))->resolve(),
-        ]);
+            $this->audit->recordClient(
+                $request,
+                'Devis refusé',
+                'Devis',
+                $fresh->id,
+                "Client rejected quotation {$fresh->quotation_number}",
+                ['reason' => $data['reason'] ?? null],
+            );
+
+            QuotationStatusUpdated::dispatch($fresh, $previous, QuotationStatus::REFUSE, 'public_reject');
+
+            return response()->json([
+                'success' => true,
+                'clientStatus' => $result['clientStatus'],
+                'quotation' => (new PublicQuotationResource($fresh))->resolve(),
+            ]);
+        } catch (ConflictHttpException $e) {
+            $status = str_contains($e->getMessage(), 'refusé') ? 'rejected' : 'accepted';
+
+            return response()->json(['error' => $e->getMessage(), 'clientStatus' => $status], 409);
+        } catch (HttpException $e) {
+            return response()->json(['error' => $e->getMessage(), 'clientStatus' => 'expired'], $e->getStatusCode());
+        } catch (ValidationException $e) {
+            return response()->json([
+                'error' => collect($e->errors())->flatten()->first() ?: 'Action impossible.',
+                'clientStatus' => $quotation->publicStatusLabel(),
+            ], 422);
+        }
     }
 
     public function sharePayload(Request $request, Quotation $quotation): JsonResponse
@@ -197,10 +238,6 @@ class QuotationController extends Controller
 
         if (! $quotation->public_link_enabled) {
             $quotation->update(['public_link_enabled' => true]);
-        }
-
-        if ($quotation->status === 'Brouillon') {
-            $quotation->update(['status' => 'Envoyé']);
         }
 
         $publicUrl = url('/quote/public/'.$quotation->public_token);
@@ -224,6 +261,21 @@ class QuotationController extends Controller
             ? 'https://wa.me/'.$phone.'?text='.rawurlencode($message)
             : 'https://wa.me/?text='.rawurlencode($message);
 
+        // Status flips only after share payload is successfully prepared (URL ready to launch).
+        $previous = (string) $quotation->status;
+        $quotation = $this->statuses->markSent($quotation);
+
+        if ($previous !== $quotation->status) {
+            $this->audit->record(
+                $request,
+                'Devis envoyé',
+                'Devis',
+                $quotation->id,
+                "{$quotation->quotation_number} partagé (WhatsApp / lien public)",
+            );
+            QuotationStatusUpdated::dispatch($quotation, $previous, QuotationStatus::ENVOYE, 'share');
+        }
+
         return response()->json([
             'publicUrl' => $publicUrl,
             'whatsappUrl' => $whatsappUrl,
@@ -232,7 +284,8 @@ class QuotationController extends Controller
             'phoneValid' => $phone !== null,
             'publicToken' => $quotation->public_token,
             'publicLinkEnabled' => true,
-            'status' => $quotation->fresh()->status,
+            'status' => $quotation->status,
+            'statusChanged' => $previous !== $quotation->status,
         ]);
     }
 
@@ -248,8 +301,13 @@ class QuotationController extends Controller
     public function update(QuotationRequest $request, Quotation $quotation): JsonResponse
     {
         $this->authorize('update', $quotation);
+        $previous = (string) $quotation->status;
         $quotation = $this->quotations->update($quotation, $request->validated(), $request->user());
         $this->audit->record($request, 'Modification de devis', 'Devis', $quotation->id, $quotation->quotation_number);
+
+        if ($previous !== $quotation->status) {
+            QuotationStatusUpdated::dispatch($quotation, $previous, (string) $quotation->status, 'crm_update');
+        }
 
         return response()->json((new QuotationResource($quotation))->resolve());
     }
@@ -336,12 +394,15 @@ class QuotationController extends Controller
             $updates['viewed_at'] = now();
         }
 
-        if ($quotation->status === 'Envoyé') {
-            // Keep Envoyé; viewed_at is enough for "Vu le …"
-        }
-
         if ($updates !== []) {
             $quotation->update($updates);
+            $this->audit->recordClient(
+                $request,
+                'Devis consulté',
+                'Devis',
+                $quotation->id,
+                $quotation->quotation_number,
+            );
         }
     }
 }

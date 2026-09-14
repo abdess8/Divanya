@@ -44,9 +44,9 @@ interface QuotationQuickPreviewDrawerProps {
 const statusOptions: { status: QuotationStatus; label: string; dotColor: string }[] = [
   { status: 'Brouillon', label: 'Brouillon', dotColor: 'bg-zinc-400' },
   { status: 'Envoyé', label: 'Envoyé', dotColor: 'bg-sky-500' },
-  { status: 'Négociation', label: 'En négociation', dotColor: 'bg-amber-500' },
-  { status: 'Accepté', label: 'Accepté & Signé', dotColor: 'bg-emerald-500' },
-  { status: 'Refusé', label: 'Non retenu', dotColor: 'bg-rose-500' },
+  { status: 'Négociation', label: 'Négociation', dotColor: 'bg-amber-500' },
+  { status: 'Accepté', label: 'Accepté', dotColor: 'bg-emerald-500' },
+  { status: 'Refusé', label: 'Refusé', dotColor: 'bg-rose-500' },
 ];
 
 export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerProps> = ({
@@ -59,7 +59,7 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
   onDelete,
   onStatusChange,
 }) => {
-  const { showToast } = useApp();
+  const { showToast, shareQuotationWhatsApp, patchQuotationLocal } = useApp();
   const { hasAnyPermission } = usePermissions();
   const isDirectrice = hasAnyPermission(['quotations.update', 'quotations.update_assigned', 'quotations.public_link']);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
@@ -82,6 +82,13 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
   const handleCopyLink = async () => {
     try {
       const payload = await api.shareQuotation(quotation.id);
+      if (payload.status) {
+        patchQuotationLocal(quotation.id, {
+          status: payload.status as QuotationStatus,
+          publicLinkEnabled: payload.publicLinkEnabled,
+          publicToken: payload.publicToken,
+        });
+      }
       await navigator.clipboard.writeText(payload.publicUrl);
       setCopiedLink(true);
       showToast('Lien public de consultation copié !');
@@ -93,11 +100,10 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
 
   const handleWhatsApp = async () => {
     try {
-      const payload = await api.shareQuotation(quotation.id);
+      const payload = await shareQuotationWhatsApp(quotation.id);
       if (!payload.phoneValid) {
         showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
       }
-      window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
     } catch (e: any) {
       showToast(e?.message || 'Erreur partage WhatsApp', 'error');
     }

@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\CompanySetting;
 use App\Models\Quotation;
 use App\Models\User;
+use App\Support\QuotationStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class QuotationService
 {
@@ -15,19 +17,23 @@ class QuotationService
         return DB::transaction(function () use ($input, $actor): Quotation {
             $settings = CompanySetting::singleton();
             $totals = $this->computeTotals($input, $settings);
-            $quotation = Quotation::query()->create($this->quotationValues(
-                $input,
-                $settings,
-                $actor,
-                $input['quotationNumber'] ?? $this->nextNumber($settings),
-                $totals,
-            ) + [
-                'id' => 'quot-'.Str::lower((string) Str::ulid()),
-                'public_token' => $this->token(),
-                'public_link_enabled' => true,
-                'created_by' => $actor->id,
-                'updated_by' => $actor->id,
-            ]);
+            $quotation = Quotation::query()->create(array_merge(
+                $this->quotationValues(
+                    $input,
+                    $settings,
+                    $actor,
+                    $input['quotationNumber'] ?? $this->nextNumber($settings),
+                    $totals,
+                ),
+                [
+                    'id' => 'quot-'.Str::lower((string) Str::ulid()),
+                    'public_token' => $this->token(),
+                    'public_link_enabled' => true,
+                    'status' => QuotationStatus::BROUILLON,
+                    'created_by' => $actor->id,
+                    'updated_by' => $actor->id,
+                ],
+            ));
             $this->replaceItems($quotation, $input['items'], $totals['items']);
 
             return $quotation->refresh();
@@ -37,6 +43,16 @@ class QuotationService
     public function update(Quotation $quotation, array $input, User $actor): Quotation
     {
         return DB::transaction(function () use ($quotation, $input, $actor): Quotation {
+            if (array_key_exists('status', $input) && $input['status'] !== null) {
+                $to = (string) $input['status'];
+                $from = (string) $quotation->status;
+                if ($from !== $to && ! QuotationStatus::canTransition($from, $to)) {
+                    throw ValidationException::withMessages([
+                        'status' => "Transition de statut interdite : {$from} → {$to}.",
+                    ]);
+                }
+            }
+
             $settings = CompanySetting::singleton();
             $items = $input['items'] ?? $quotation->items->map(fn ($item) => [
                 'id' => $item->id, 'productId' => $item->product_id, 'reference' => $item->reference,
@@ -79,12 +95,28 @@ class QuotationService
     public function duplicate(Quotation $source): Quotation
     {
         return DB::transaction(function () use ($source): Quotation {
-            $copy = $source->replicate(['id', 'quotation_number', 'public_token']);
+            $copy = $source->replicate([
+                'id',
+                'quotation_number',
+                'public_token',
+                'viewed_at',
+                'accepted_at',
+                'rejected_at',
+                'rejection_reason',
+                'client_action_ip',
+                'client_action_user_agent',
+            ]);
             $copy->id = 'quot-'.Str::lower((string) Str::ulid());
             $copy->quotation_number = $this->nextNumber();
-            $copy->status = 'Brouillon';
+            $copy->status = QuotationStatus::BROUILLON;
             $copy->public_token = $this->token();
             $copy->public_link_enabled = true;
+            $copy->viewed_at = null;
+            $copy->accepted_at = null;
+            $copy->rejected_at = null;
+            $copy->rejection_reason = null;
+            $copy->client_action_ip = null;
+            $copy->client_action_user_agent = null;
             $copy->save();
 
             foreach ($source->items as $item) {
@@ -150,7 +182,7 @@ class QuotationService
             'delivery_location' => $input['deliveryLocation'] ?? 'Casablanca, Maroc',
             'date' => $input['date'] ?? now()->locale('fr')->translatedFormat('j F Y'),
             'validity_days' => $input['validityDays'] ?? $settings->quotation_validity,
-            'status' => $input['status'] ?? 'Brouillon',
+            'status' => $input['status'] ?? QuotationStatus::BROUILLON,
             'visual_mode' => $input['visualMode'] ?? $settings->default_quotation_mode ?? 'luxury',
             'delivery_fee' => $deliveryFee,
             'delivery_included' => (bool) ($input['deliveryIncluded'] ?? false),

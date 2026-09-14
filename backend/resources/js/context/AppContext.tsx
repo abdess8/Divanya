@@ -77,6 +77,20 @@ interface AppContextType {
   duplicateQuotation: (id: string) => Promise<Quotation>;
   deleteQuotation: (id: string) => Promise<void>;
   togglePublicLink: (id: string, enabled?: boolean) => Promise<any>;
+  /** Apply server quotation fields into local CRM state (e.g. after WhatsApp share). */
+  patchQuotationLocal: (id: string, patch: Partial<Quotation>) => void;
+  /** Share via WhatsApp: prepares payload, opens WA, syncs Envoyé status from backend. */
+  shareQuotationWhatsApp: (id: string) => Promise<{
+    publicUrl: string;
+    whatsappUrl: string;
+    message: string;
+    phoneNormalized: string | null;
+    phoneValid: boolean;
+    publicToken: string;
+    publicLinkEnabled: boolean;
+    status: string;
+    statusChanged?: boolean;
+  }>;
 
   updateSettings: (data: Partial<CompanySettings>) => Promise<void>;
   createUser: (data: Partial<User> & { password?: string; roleId?: number }) => Promise<User>;
@@ -513,6 +527,88 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return res;
   });
 
+  const patchQuotationLocal = useCallback((id: string, patch: Partial<Quotation>) => {
+    setQuotations(prev => prev.map(q => (q.id === id ? { ...q, ...patch } : q)));
+    setActiveQuotationForPreview(prev => (prev?.id === id ? { ...prev, ...patch } : prev));
+    setEditingQuotation(prev => (prev?.id === id ? { ...prev, ...patch } : prev));
+  }, []);
+
+  const shareQuotationWhatsApp = async (id: string) => withErrorToast(async () => {
+    const payload = await api.shareQuotation(id);
+    // Persist backend status into CRM state before opening WhatsApp.
+    if (payload.status) {
+      patchQuotationLocal(id, {
+        status: payload.status as Quotation['status'],
+        publicLinkEnabled: payload.publicLinkEnabled,
+        publicToken: payload.publicToken,
+      });
+    }
+    const opened = window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
+    if (!opened) {
+      showToast('Autorisez les pop-ups pour ouvrir WhatsApp. Le devis est prêt à être partagé.', 'info');
+    } else if (payload.statusChanged) {
+      showToast('Devis marqué comme Envoyé');
+    }
+    return payload;
+  });
+
+  // Soft real-time: poll quotation updates (RBAC-scoped) while authenticated.
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let since = new Date().toISOString();
+    let cancelled = false;
+
+    const mergeUpdates = (incoming: Quotation[]) => {
+      if (!incoming.length) return;
+      setQuotations(prev => {
+        const map = new Map(prev.map(q => [q.id, q]));
+        for (const q of incoming) {
+          map.set(q.id, { ...(map.get(q.id) || {}), ...q });
+        }
+        return Array.from(map.values()).sort((a, b) =>
+          String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')),
+        );
+      });
+      setActiveQuotationForPreview(prev => {
+        if (!prev) return prev;
+        const updated = incoming.find(q => q.id === prev.id);
+        return updated ? { ...prev, ...updated } : prev;
+      });
+      setEditingQuotation(prev => {
+        if (!prev) return prev;
+        const updated = incoming.find(q => q.id === prev.id);
+        return updated ? { ...prev, ...updated } : prev;
+      });
+    };
+
+    const tick = async () => {
+      if (cancelled || document.hidden) return;
+      try {
+        const res = await api.getQuotationUpdates(since);
+        if (cancelled) return;
+        mergeUpdates(res.quotations || []);
+        if (res.serverTime) since = res.serverTime;
+      } catch {
+        /* ignore transient sync errors */
+      }
+    };
+
+    const intervalId = window.setInterval(tick, 8000);
+    const onVisible = () => {
+      if (!document.hidden) void tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [currentUser]);
+
   const updateSettings = async (data: Partial<CompanySettings>) => {
     await withErrorToast(async () => {
       const updated = await api.updateSettings(data);
@@ -665,6 +761,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         duplicateQuotation,
         deleteQuotation,
         togglePublicLink,
+        patchQuotationLocal,
+        shareQuotationWhatsApp,
         updateSettings,
         createUser,
         updateUser,
