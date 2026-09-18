@@ -1,0 +1,10 @@
+{
+    "lato": {
+        "normal": "C:\\laragon\\www\\Divanya\\backend\\storage\\fonts\/lato_normal_1c986b489b4845d8b3773390ca3eb11c",
+        "bold": "C:\\laragon\\www\\Divanya\\backend\\storage\\fonts\/lato_bold_c446d4bd079a8c9ee4465888eac04c94",
+        "italic": "lato_italic_9cb69639f0af5e76d21988a31e6682b3"
+    },
+    "alex brush": {
+        "normal": "alex_brush_normal_bb2d9d551a7a20ec6329675fcb72d2e7"
+    }
+}

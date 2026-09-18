@@ -105,7 +105,8 @@ class QuotationController extends Controller
 
         try {
             return $this->pdf->streamInline($quotation);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            report($e);
             abort(500, 'Impossible de générer le devis. Veuillez réessayer.');
         }
     }
@@ -117,7 +118,8 @@ class QuotationController extends Controller
 
         try {
             return $this->pdf->download($quotation);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            report($e);
             abort(500, 'Impossible de générer le devis. Veuillez réessayer.');
         }
     }
@@ -139,7 +141,8 @@ class QuotationController extends Controller
             return $disposition === 'attachment'
                 ? $this->pdf->download($quotation)
                 : $this->pdf->streamInline($quotation);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            report($e);
             abort(500, 'Impossible de générer le devis. Veuillez réessayer.');
         }
     }
