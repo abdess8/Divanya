@@ -81,6 +81,7 @@ class CustomerController extends Controller
             $data['created_by'] = $actor->id;
         }
 
-        return ($creating ? ['phone' => '', 'email' => '', 'address' => '', 'city' => 'Casablanca'] : []) + $data;
+        // $data first so submitted phone/email/address/city win; defaults only fill missing keys
+        return $data + ($creating ? ['phone' => '', 'email' => '', 'address' => '', 'city' => 'Casablanca'] : []);
     }
 }
