@@ -639,6 +639,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
                 <Phone className="w-2.5 h-2.5 text-[#C9A44A] shrink-0" />
                 <span className="tabular-nums">{companySettings.phone || '05 22 98 67 97'}</span>
               </a>
+              
 
               <span className="text-[#C9A44A]">✦</span>
 

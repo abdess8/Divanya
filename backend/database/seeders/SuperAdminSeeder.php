@@ -33,10 +33,10 @@ class SuperAdminSeeder extends Seeder
             ['email' => 'directrice@divanya.ma'],
             [
                 'id' => $existingId,
-                'first_name' => 'Salma',
-                'last_name' => 'Benjelloun',
+                'first_name' => 'Maria',
+                'last_name' => 'Tber',
                 'name' => 'Maria Tber',
-                'phone' => '+212 6 61 88 99 00',
+                'phone' => '+212 6 61 15 32 79',
                 'role_id' => $role->id,
                 'active' => true,
                 'password' => $password,

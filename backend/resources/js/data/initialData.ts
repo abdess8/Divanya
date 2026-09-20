@@ -52,7 +52,7 @@ export const INITIAL_USERS: User[] = [
   },
   {
     id: "usr-2",
-    name: "Yassine Mansouri",
+    name: "Com",
     email: "commercial@divanya.ma",
     role: "sales",
     phone: "+212 6 98 76 54 32",
