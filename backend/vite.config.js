@@ -21,9 +21,9 @@ export default defineConfig({
     build: {
         rollupOptions: {
             output: {
-                manualChunks: {
-                    vendor_xlsx: ['xlsx'],
-                    vendor_recharts: ['recharts'],
+                manualChunks(id) {
+                    if (id.includes('node_modules/xlsx')) return 'vendor_xlsx';
+                    if (id.includes('node_modules/recharts')) return 'vendor_recharts';
                 },
             },
         },

@@ -146,12 +146,16 @@ export const CustomersView: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!companyName.trim() && !contactName.trim()) {
+      showToast('Veuillez renseigner le nom du client ou de la société', 'error');
+      return;
+    }
     try {
       const payload: Partial<Customer> = {
-        companyName,
-        contactName,
-        phone,
-        email: email.trim() || '-',
+        companyName: companyName.trim() || contactName.trim(),
+        contactName: contactName.trim() || companyName.trim(),
+        phone: phone.trim() || '-',
+        email: email.trim() && email.trim() !== 'client@divanya.ma' ? email.trim() : '-',
         address,
         city,
         ice: ice || undefined,
@@ -445,7 +449,7 @@ export const CustomersView: React.FC = () => {
               {editingCustomer ? 'Modifier le client' : 'Nouveau client'}
             </h3>
 
-            <form onSubmit={handleSave} className="space-y-4">
+            <form onSubmit={handleSave} noValidate className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2 sm:col-span-1">
                   <label className="block text-[11px] font-medium text-[var(--color-text-secondary)] mb-1">
@@ -493,11 +497,10 @@ export const CustomersView: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-medium text-[var(--color-text-secondary)] mb-1">
-                    Téléphone *
+                    Téléphone
                   </label>
                   <input
                     type="text"
-                    required
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
                     className="app-input"
@@ -509,7 +512,10 @@ export const CustomersView: React.FC = () => {
                   </label>
                   <input
                     type="text"
-                    value={email === 'client@divanya.ma' ? '' : email}
+                    name="customer_email"
+                    autoComplete="off"
+                    required={false}
+                    value={email}
                     onChange={e => setEmail(e.target.value)}
                     placeholder="-"
                     className="app-input"

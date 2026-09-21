@@ -181,7 +181,7 @@ export const QuotationBuilderView: React.FC = () => {
       const created = await createCustomer({
         companyName: newCustomerForm.companyName || newCustomerForm.contactName || 'Client Privé',
         contactName: newCustomerForm.contactName || newCustomerForm.companyName || 'Contact',
-        phone: newCustomerForm.phone || '+212 6 00 00 00 00',
+        phone: newCustomerForm.phone.trim() || '-',
         email: newCustomerForm.email.trim() || '-',
         address: newCustomerForm.address || 'Casablanca',
         city: newCustomerForm.city || 'Casablanca',
@@ -784,7 +784,7 @@ export const QuotationBuilderView: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-[10px] uppercase font-semibold text-zinc-400 mb-1">
-                      Nom du Contact
+                      Nom du Contact *
                     </label>
                     <input
                       type="text"
@@ -807,7 +807,6 @@ export const QuotationBuilderView: React.FC = () => {
                       value={newCustomerForm.phone}
                       onChange={e => setNewCustomerForm({ ...newCustomerForm, phone: e.target.value })}
                       className="w-full bg-[#050505] border border-zinc-800 px-3 py-2 text-white outline-none focus:border-[#C9A227]"
-                      required
                     />
                   </div>
                   <div>
@@ -815,10 +814,10 @@ export const QuotationBuilderView: React.FC = () => {
                       Email
                     </label>
                     <input
-                      type="email"
+                      type="text"
                       value={newCustomerForm.email}
                       onChange={e => setNewCustomerForm({ ...newCustomerForm, email: e.target.value })}
-                      placeholder="contact@client.ma"
+                      placeholder="-"
                       className="w-full bg-[#050505] border border-zinc-800 px-3 py-2 text-white outline-none focus:border-[#C9A227]"
                     />
                   </div>
