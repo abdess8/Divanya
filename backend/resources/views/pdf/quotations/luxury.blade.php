@@ -670,7 +670,14 @@ table.items tbody tr:last-child td { border-bottom: none; }
         ?: 'https://maps.google.com/?q='.rawurlencode((string) ($settings->address ?: '17-19-21-23, Rue Mohamed Abdou Palmiers Casablanca'));
     $email = $settings->email ?: 'info@divanya.ma';
     $phoneDisplay = $settings->phone ?: '05 22 98 67 97';
-    $phoneTel = preg_replace('/[^0-9+]/', '', (string) $phoneDisplay) ?: '';
+    // Split "05 22 98 67 97 / 05 22 99 42 47" into separate tel: links
+    $phones = array_values(array_filter(array_map(
+        static fn (string $p): string => trim($p),
+        preg_split('/\s*\/\s*/', (string) $phoneDisplay) ?: []
+    )));
+    if ($phones === []) {
+        $phones = ['05 22 98 67 97'];
+    }
     $wa1 = $waDigits($settings->whatsapp_number ?: '0661153279');
     $wa2 = $waDigits($settings->whatsapp_number_2);
     $instagramUrl = $settings->instagram_url ?: 'https://instagram.com/divanyaluxury';
@@ -911,12 +918,17 @@ table.items tbody tr:last-child td { border-bottom: none; }
 
         <span class="dot">✦</span>
 
-        <a href="tel:{{ $phoneTel }}" title="Appeler le showroom">
+        <span class="phone-links" style="display:inline-flex;align-items:center;gap:2px;">
           <svg class="footer-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M6.6 3.8c.5-.5 1.3-.5 1.8 0l2 2c.5.5.5 1.2.1 1.7L9.2 9.1c1.3 2.5 3.2 4.4 5.7 5.7l1.6-1.3c.5-.4 1.2-.4 1.7.1l2 2c.5.5.5 1.3 0 1.8l-1.2 1.2c-.7.7-1.7 1-2.7.8C10.5 18.4 5.6 13.5 4.6 7.3c-.2-1 .1-2 .8-2.7l1.2-1.2z" fill="#C9A44A"/>
           </svg>
-          <span>{{ $phoneDisplay }}</span>
-        </a>
+          @foreach($phones as $i => $phone)
+            @if($i > 0)<span>/</span>@endif
+            <a href="tel:{{ preg_replace('/[^0-9+]/', '', $phone) }}" title="Appeler {{ $phone }}">
+              <span>{{ $phone }}</span>
+            </a>
+          @endforeach
+        </span>
 
         @if($wa1)
           <span class="dot">✦</span>

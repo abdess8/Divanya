@@ -31,6 +31,12 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
   const customer = quotation.customer;
   const vatRate = quotation.vatRate ?? 0.2;
 
+  // Company phone may be "05 22 98 67 97 / 05 22 99 42 47" — each number needs its own tel: link
+  const companyPhones = (companySettings.phone || '05 22 98 67 97')
+    .split(/\s*\/\s*/)
+    .map(p => p.trim())
+    .filter(Boolean);
+
   const normalizedItems = (quotation.items || []).map(item =>
     normalizeQuotationItem(item, vatRate)
   );
@@ -630,16 +636,22 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
 
               <span className="text-[#C9A44A]">✦</span>
 
-              {/* Téléphone + icon */}
-              <a
-                href={`tel:${(companySettings.phone || '0522986797').replace(/[^0-9+]/g, '')}`}
-                className="flex items-center gap-1 text-[#4A453E] hover:text-[#8C7A5D] transition-colors"
-                title="Appeler Showroom Casablanca"
-              >
+              {/* Téléphone + icon — one tel: link per number when several are stored with "/" */}
+              <div className="flex items-center gap-1">
                 <Phone className="w-2.5 h-2.5 text-[#C9A44A] shrink-0" />
-                <span className="tabular-nums">{companySettings.phone || '05 22 98 67 97'}</span>
-              </a>
-              
+                {companyPhones.map((phone, index) => (
+                  <React.Fragment key={phone}>
+                    {index > 0 && <span className="text-[#C9A44A] text-[8px] mx-0.5">/</span>}
+                    <a
+                      href={`tel:${phone.replace(/[^0-9+]/g, '')}`}
+                      className="tabular-nums text-[#4A453E] hover:text-[#8C7A5D] transition-colors"
+                      title={`Appeler ${phone}`}
+                    >
+                      {phone}
+                    </a>
+                  </React.Fragment>
+                ))}
+              </div>
 
               <span className="text-[#C9A44A]">✦</span>
 

@@ -267,10 +267,25 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
             <span>Showroom DIVANYA : {companySettings.showroom}</span>
           </div>
           <div className="flex items-center gap-4 font-medium">
-            <a href={`tel:${companySettings.phone}`} className="hover:text-[#2E2A25] flex items-center gap-1 text-[#C9A44A] transition-colors">
-              <Phone className="w-3.5 h-3.5" />
-              <span>{companySettings.phone}</span>
-            </a>
+            <div className="flex items-center gap-1 text-[#C9A44A]">
+              <Phone className="w-3.5 h-3.5 shrink-0" />
+              {(companySettings.phone || '')
+                .split(/\s*\/\s*/)
+                .map(p => p.trim())
+                .filter(Boolean)
+                .map((phone, index) => (
+                  <React.Fragment key={phone}>
+                    {index > 0 && <span className="text-[#8B8172] mx-0.5">/</span>}
+                    <a
+                      href={`tel:${phone.replace(/[^0-9+]/g, '')}`}
+                      className="hover:text-[#2E2A25] transition-colors"
+                      title={`Appeler ${phone}`}
+                    >
+                      {phone}
+                    </a>
+                  </React.Fragment>
+                ))}
+            </div>
             <a href={`mailto:${companySettings.email}`} className="hover:text-[#2E2A25] flex items-center gap-1 text-[#C9A44A] transition-colors">
               <Mail className="w-3.5 h-3.5" />
               <span>{companySettings.email}</span>
