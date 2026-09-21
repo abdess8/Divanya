@@ -3,18 +3,20 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Remix GROUPE DIVANYA LUXURY</title>
+        <title>Divanya Luxury</title>
         <meta
             name="description"
             content="Système d'administration des ventes et générateur de devis de luxe pour le showroom GROUPE DIVANYA LUXURY à Casablanca."
         >
-        <meta property="og:title" content="Remix GROUPE DIVANYA LUXURY">
+        <meta property="og:title" content="Divanya Luxury">
         <meta
             property="og:description"
             content="Système d'administration des ventes et générateur de devis de luxe pour le showroom GROUPE DIVANYA LUXURY à Casablanca."
         >
         <meta property="og:type" content="website">
         <meta name="twitter:card" content="summary_large_image">
+        <link rel="icon" type="image/png" href="/divanya-logo-transparent.png">
+        <link rel="apple-touch-icon" href="/divanya-logo-transparent.png">
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link

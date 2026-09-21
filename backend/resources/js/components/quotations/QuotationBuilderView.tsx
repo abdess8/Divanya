@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Product, Customer, QuotationItem, Quotation, QuotationVisualMode } from '../../types';
@@ -151,50 +151,6 @@ export const QuotationBuilderView: React.FC = () => {
   );
   const [visualMode] = useState<QuotationVisualMode>('luxury');
 
-  // If no items in initial edit/create, seed with sample products for immediate luxury preview
-  useEffect(() => {
-    if (items.length === 0 && products.length >= 2 && !editingQuotation) {
-      setItems([
-        (() => {
-          const calc = calculateQuotationItem({
-            quantity: 1,
-            unitPriceTTC: getProductSellingPriceTTC(products[0], vatRate),
-            discountPercent: 0,
-          }, vatRate);
-          return {
-            id: `item-${Date.now()}-1`,
-            productId: products[0].id,
-            reference: products[0].reference,
-            title: products[0].title,
-            description: products[0].description,
-            image: products[0].image,
-            unit: products[0].unit,
-            dimensions: products[0].dimensions || '280 x 105 x 82 cm',
-            ...calc,
-          };
-        })(),
-        (() => {
-          const calc = calculateQuotationItem({
-            quantity: 1,
-            unitPriceTTC: getProductSellingPriceTTC(products[1], vatRate),
-            discountPercent: 0,
-          }, vatRate);
-          return {
-            id: `item-${Date.now()}-2`,
-            productId: products[1].id,
-            reference: products[1].reference,
-            title: products[1].title,
-            description: products[1].description,
-            image: products[1].image,
-            unit: products[1].unit,
-            dimensions: products[1].dimensions || '120 x 70 x 35 cm',
-            ...calc,
-          };
-        })(),
-      ]);
-    }
-  }, [products]);
-
   // Derived financial calculations (TTC-first, per-line discount)
   const financials = calculateQuotationTotals(items, {
     deliveryFee,
@@ -226,7 +182,7 @@ export const QuotationBuilderView: React.FC = () => {
         companyName: newCustomerForm.companyName || newCustomerForm.contactName || 'Client Privé',
         contactName: newCustomerForm.contactName || newCustomerForm.companyName || 'Contact',
         phone: newCustomerForm.phone || '+212 6 00 00 00 00',
-        email: newCustomerForm.email || 'client@divanya.ma',
+        email: newCustomerForm.email.trim() || '-',
         address: newCustomerForm.address || 'Casablanca',
         city: newCustomerForm.city || 'Casablanca',
         ice: newCustomerForm.ice || '',
@@ -714,7 +670,7 @@ export const QuotationBuilderView: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-mono text-zinc-500 block">Email</span>
-                    <span className="text-zinc-300">{currentCustomer.email || '—'}</span>
+                    <span className="text-zinc-300">{currentCustomer.email || '-'}</span>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-mono text-zinc-500 block">Adresse & Ville</span>

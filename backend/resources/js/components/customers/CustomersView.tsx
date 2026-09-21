@@ -151,7 +151,7 @@ export const CustomersView: React.FC = () => {
         companyName,
         contactName,
         phone,
-        email,
+        email: email.trim() || '-',
         address,
         city,
         ice: ice || undefined,
@@ -354,7 +354,7 @@ export const CustomersView: React.FC = () => {
                       <td>
                         <div className="text-[var(--color-text)]">{cust.phone}</div>
                         <div className="text-[10px] text-[var(--color-text-muted)] truncate max-w-[180px]">
-                          {cust.email}
+                          {cust.email?.trim() && cust.email !== 'client@divanya.ma' ? cust.email : '-'}
                         </div>
                       </td>
                       <td className="text-[var(--color-text-secondary)]">{cust.city || '—'}</td>
@@ -505,13 +505,13 @@ export const CustomersView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-[var(--color-text-secondary)] mb-1">
-                    Email *
+                    Email
                   </label>
                   <input
-                    type="email"
-                    required
-                    value={email}
+                    type="text"
+                    value={email === 'client@divanya.ma' ? '' : email}
                     onChange={e => setEmail(e.target.value)}
+                    placeholder="-"
                     className="app-input"
                   />
                 </div>
