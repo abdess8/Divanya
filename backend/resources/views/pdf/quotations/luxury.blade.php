@@ -1,629 +1,577 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 <title>{{ $quotation->quotation_number }} — DIVANYA Luxury</title>
 <style>
 {!! $fontFaceCss !!}
 
-:root {
-  --cream: #FAF6EE;
-  --paper: #FAF8F2;
-  --gold: #C9A44A;
-  --dark: #221E1B;
-  --body: #4A453E;
-  --muted: #8C7A5D;
-  --line: #E8DFC8;
-  --soft: #F0EAE0;
+/* DomPDF-safe luxury PDF — cream pages, gold accents, stepped gradients.
+   Margins match Chromium luxury template: @page 0 + inner padding ~48px / 28px. */
+
+@page {
+  size: A4 portrait;
+  /*
+   * DomPDF A4 = 297mm tall. Bottom margin reserves the page-index band only.
+   * Content (incl. page-2 footer) must stay above this band so canvas text is not clipped.
+   * 16mm ≈ page-index line + ~10mm clearance below the glyphs.
+   */
+  margin: 0 0 16mm 0;
 }
 
 * { box-sizing: border-box; }
+
 html, body {
   margin: 0;
   padding: 0;
   background: #FAF6EE;
-  color: var(--dark);
+  color: #221E1B;
   font-family: 'Lato', DejaVu Sans, sans-serif;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
+  font-size: 11px;
+  line-height: 1.45;
 }
 
-@page { size: A4 portrait; margin: 0; }
-
 .page {
-  width: 210mm;
-  height: 297mm;
-  margin: 0 auto;
+  width: 100%;
   page-break-after: always;
-  overflow: hidden;
   position: relative;
-  display: flex;
-  flex-direction: column;
+  overflow: hidden;
 }
 .page:last-child { page-break-after: auto; }
 .page-1 { background: #FAF6EE; }
 .page-2 { background: #FAF8F2; }
 
-.gold-top {
-  height: 4px;
+/*
+ * Page-2 only sheet fills the DomPDF content box (297mm − 16mm margin = 281mm).
+ * Explicit cell heights (not height:100%) keep the footer on-page without orphaning.
+ */
+.p2-sheet {
   width: 100%;
-  background: linear-gradient(90deg, #FAF6EE, #C9A44A, #FAF6EE);
-  flex-shrink: 0;
+  height: 281mm;
+  border-collapse: collapse;
+  table-layout: fixed;
 }
-.page-2 .gold-top {
-  background: linear-gradient(90deg, #FAF8F2, #C9A44A, #FAF8F2);
+.p2-sheet-main {
+  height: 248mm;
+  vertical-align: top;
+  padding: 0;
+  overflow: hidden;
+}
+.p2-sheet-foot {
+  height: 33mm;
+  vertical-align: bottom;
+  padding: 0;
+  overflow: hidden;
+  page-break-inside: avoid;
 }
 
-.p1-header {
-  padding: 28px 48px 22px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  border-bottom: 1px solid rgba(232,223,200,.7);
-}
-.logo {
-  height: 58px;
-  width: auto;
-  max-width: 260px;
-  object-fit: contain;
-  object-position: left center;
-  display: block;
-  image-rendering: auto;
-}
-.logo-sm {
-  height: 34px;
-  width: auto;
-  max-width: 180px;
-  object-fit: contain;
-  object-position: left center;
-  display: block;
-  image-rendering: auto;
-}
+/* Stepped cream → gold → cream bar (DomPDF has no reliable CSS gradients) */
+.gold-top { width: 100%; border-collapse: collapse; margin: 0; padding: 0; }
+.gold-top td { height: 4px; font-size: 0; line-height: 0; padding: 0; border: 0; }
+.g1 { background: #FAF6EE; width: 18%; }
+.g2 { background: #EAD9A8; width: 14%; }
+.g3 { background: #C9A44A; width: 36%; }
+.g4 { background: #EAD9A8; width: 14%; }
+.g5 { background: #FAF6EE; width: 18%; }
+.page-2 .g1, .page-2 .g5 { background: #FAF8F2; }
+
+/* ——— PAGE 1 ——— */
+.p1-pad { padding: 28px 48px 0 48px; }
+.p1-body-pad { padding: 28px 48px 20px 48px; }
+.p1-foot-pad { padding: 0; }
+.p1-footer { display: none; } /* page index painted by DomPDF canvas — avoids duplicates */
+.p1-rule { display: none; }
+.page-num { display: none; }
+
+.hdr { width: 100%; border-collapse: collapse; border-bottom: 1px solid #E8DFC8; padding-bottom: 8px; }
+.hdr td { vertical-align: top; padding: 0 0 18px 0; }
+.logo { height: 58px; width: auto; max-width: 260px; display: block; }
+.logo-sm { height: 34px; width: auto; max-width: 180px; display: block; }
 
 .prop-title {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: .24em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #221E1B;
-  margin: 0 0 12px;
+  margin: 0 0 10px 0;
   text-align: right;
-  line-height: 1;
+  padding-left: 2px;
+  line-height: 1.15;
 }
-.meta { text-align: right; }
-.meta-row {
-  display: flex;
-  justify-content: flex-end;
-  align-items: baseline;
-  gap: 12px;
-  margin: 4px 0;
-}
+.meta-table { width: 100%; max-width: 340px; border-collapse: collapse; margin-left: auto; margin-top: 2px; }
+.meta-table td { padding: 0; margin: 0; vertical-align: middle; line-height: 1.05; height: 13px; }
 .meta-label {
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: .08em;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #8C7A5D;
+  text-align: right;
+  padding-right: 12px;
+  white-space: nowrap;
+  line-height: 1.05;
 }
 .meta-value {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 700;
   color: #221E1B;
-  min-width: 95px;
   text-align: right;
-  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  width: 120px;
+  line-height: 1.05;
 }
 
-.p1-body {
-  flex: 1;
-  padding: 28px 48px 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.edition {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 22px;
-  opacity: .85;
-}
+.edition { width: 100%; border-collapse: collapse; margin: 0 0 20px 0; }
+.edition td { vertical-align: middle; padding: 0; }
 .edition-label {
-  font-size: 9px;
-  letter-spacing: .24em;
+  font-size: 8.5px;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  font-weight: 600;
+  font-weight: 700;
   color: #8C7A5D;
   white-space: nowrap;
+  padding-right: 12px;
+  padding-left: 2px;
 }
 .edition-line {
-  flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, #E8DFC8, rgba(201,164,74,.5), #E8DFC8);
+  background: #E8DFC8;
+  border-top: 1px solid #D5C29A;
+  font-size: 0;
+  line-height: 0;
 }
-.edition-diamond { color: #C9A44A; font-size: 12px; }
+.edition-diamond { color: #C9A44A; font-size: 11px; padding-left: 10px; white-space: nowrap; }
 
-.kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+.kicker { margin: 0 0 6px 0; padding-left: 2px; }
+.kicker-line {
+  display: inline-block;
+  width: 22px;
+  height: 1px;
+  background: #C9A44A;
+  vertical-align: middle;
+  margin-right: 8px;
 }
-.kicker-line { width: 22px; height: 1px; background: #C9A44A; }
 .kicker-text {
-  font-size: 9px;
-  letter-spacing: .22em;
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  font-weight: 600;
+  font-weight: 700;
   color: #8C7A5D;
+  vertical-align: middle;
 }
 .hero {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: .22em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #221E1B;
-  margin: 0 0 10px;
-  line-height: 1.2;
+  margin: 0 0 8px 0;
+  line-height: 1.25;
+  padding-left: 2px;
 }
 .hero-underline {
   width: 64px;
   height: 2px;
-  background: linear-gradient(90deg, #C9A44A, transparent);
-  margin-bottom: 18px;
+  background: #C9A44A;
+  margin: 0 0 16px 2px;
+  font-size: 0;
 }
 
-.split {
-  display: grid;
-  grid-template-columns: 1.15fr .85fr;
-  gap: 28px;
-  align-items: stretch;
-}
+.split { width: 100%; border-collapse: collapse; }
+.split > tbody > tr > td { vertical-align: top; }
+.split-copy { width: 56%; padding-right: 18px; }
+.split-frame { width: 44%; }
+
 .copy p {
-  margin: 0 0 10px;
-  font-size: 11.5px;
-  line-height: 1.7;
+  margin: 0 0 9px 0;
+  font-size: 11px;
+  line-height: 1.65;
   color: #4A453E;
   text-align: justify;
-  font-weight: 400;
 }
 .copy .sign {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(232,223,200,.7);
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #E8DFC8;
   font-style: italic;
   color: #8C7A5D;
-  font-size: 12px;
-  letter-spacing: .02em;
+  font-size: 11.5px;
 }
 
+/* Frame: soft cream panel approximating linear-gradient(180deg, #FBF9F4, #F5EFE4) */
 .frame {
   padding: 10px;
-  background: linear-gradient(180deg, #FBF9F4, #F5EFE4);
+  background: #F7F2E8;
   border: 1px solid #E2D4B6;
-  border-radius: 4px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
 }
 .frame-img {
-  flex: 1;
-  min-height: 240px;
-  border: 1px solid rgba(232,223,200,.8);
-  border-radius: 2px;
-  overflow: hidden;
+  height: 260px;
+  border: 1px solid #E8DFC8;
   background: #FAF8F3;
+  text-align: center;
+  overflow: hidden;
 }
 .frame-img img {
   width: 100%;
-  height: 100%;
+  height: 260px;
   object-fit: cover;
   display: block;
 }
 .collection {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding-top: 12px;
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
 }
-.collection span {
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: .55em;
-  text-transform: uppercase;
-  color: #8C7A5D;
-}
-.collection i {
-  display: block;
-  width: 24px;
-  height: 1px;
-  background: rgba(201,164,74,.5);
-}
-
-.p1-footer {
-  padding: 18px 48px 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-.p1-footer .rule {
-  width: 96px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(201,164,74,.7), transparent);
-}
-.page-num {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .3em;
-  color: #8C7A5D;
-}
-
-/* ===== PAGE 2 ===== */
-.p2-header {
-  padding: 14px 28px 10px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid rgba(232,223,200,.75);
-  background: linear-gradient(180deg, #FDFCFA, #FAF8F2);
-  flex-shrink: 0;
-}
-.p2-meta {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  text-align: right;
-  font-size: 10.5px;
-}
-.p2-meta .sep { width: 1px; height: 20px; background: #E8DFC8; }
-.p2-meta .lbl {
-  display: block;
+.collection td {
+  vertical-align: middle;
+  text-align: center;
   font-size: 8.5px;
-  letter-spacing: .08em;
+  font-weight: 700;
+  letter-spacing: 0.4em;
   text-transform: uppercase;
-  font-weight: 600;
   color: #8C7A5D;
+  padding: 0;
+}
+.collection .tick {
+  width: 28px;
+  height: 1px;
+  background: #D5C29A;
+  font-size: 0;
+}
+
+/* ——— PAGE 2 ——— */
+.p2-pad { padding: 12px 28px 0 28px; }
+.p2-main-pad { padding: 6px 28px 4px 28px; }
+
+/* Soft header wash ≈ linear-gradient(180deg, #FDFCFA, #FAF8F2) */
+.p2-header {
+  width: 100%;
+  border-collapse: collapse;
+  border-bottom: 1px solid #E8DFC8;
+  background: #FBF9F5;
+}
+.p2-header td { vertical-align: middle; padding: 10px 0 10px 0; }
+.p2-meta { width: 100%; max-width: 360px; border-collapse: collapse; margin-left: auto; }
+.p2-meta td { padding: 0; margin: 0; vertical-align: middle; line-height: 1.05; height: 12px; }
+.p2-meta .lbl {
+  font-size: 7.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #8C7A5D;
+  text-align: right;
+  padding-right: 10px;
+  white-space: nowrap;
+  line-height: 1.05;
 }
 .p2-meta .val {
-  font-weight: 600;
+  font-size: 9.5px;
+  font-weight: 700;
   color: #2A2521;
-  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  width: 120px;
+  line-height: 1.05;
 }
 
-.p2-main {
-  flex: 1;
-  padding: 8px 28px 6px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
+/* Client strip ≈ linear-gradient(90deg, #FDFCFA, #FAF7F1, #FDFCFA) */
 .client {
-  background: linear-gradient(90deg, #FDFCFA, #FAF7F1, #FDFCFA);
+  background: #FAF7F1;
   border: 1px solid #E8DFC8;
-  border-radius: 8px;
-  padding: 10px 18px;
-  margin-bottom: 6px;
+  padding: 9px 16px;
+  margin: 0 0 8px 0;
   font-size: 10px;
   color: #4A453E;
 }
-.client-top {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-}
 .client-kicker {
-  font-size: 9px;
-  letter-spacing: .16em;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 700;
   color: #8C7A5D;
+  padding-left: 2px;
+  padding-right: 8px;
   white-space: nowrap;
 }
 .client-name {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #2A2521;
-  letter-spacing: .02em;
+  padding-left: 2px;
 }
-.client-contact { color: #7C7267; font-size: 10.5px; }
-.client-grid {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(232,223,200,.85);
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 12px;
-  font-size: 10px;
-}
-.client-grid strong { color: #2A2521; font-weight: 600; }
-.gold-ico { color: #C9A44A; margin-right: 4px; }
+.client-contact { color: #7C7267; font-size: 10px; }
+.client-grid { width: 100%; border-collapse: collapse; margin-top: 6px; border-top: 1px solid #E8DFC8; }
+.client-grid td { padding: 7px 8px 0 0; font-size: 10px; width: 33%; }
+.client-grid strong { color: #2A2521; font-weight: 700; }
+.gold-ico { color: #C9A44A; padding-right: 3px; }
 
 .table-wrap {
   border: 1px solid #E8DFC8;
-  border-radius: 10px;
-  overflow: hidden;
   background: #fff;
-  margin-bottom: 8px;
+  margin: 0 0 8px 0;
 }
-table.items {
-  width: 100%;
-  border-collapse: collapse;
-}
+table.items { width: 100%; border-collapse: collapse; }
+/* Thead wash ≈ linear-gradient(90deg, #F5EFEB, #EFE7D8, #F5EFEB) */
 table.items thead th {
-  background: linear-gradient(90deg, #F5EFEB, #EFE7D8, #F5EFEB);
+  background: #F0E8D8;
   color: #8C7A5D;
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
-  letter-spacing: .14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  padding: 8px 8px;
+  padding: 8px 7px;
   border-bottom: 1px solid #E8DFC8;
   text-align: left;
 }
 table.items tbody td {
-  padding: 10px 8px;
+  padding: 8px 7px;
   border-bottom: 1px solid #F0EAE0;
   vertical-align: middle;
-  font-size: 11px;
+  font-size: 10.5px;
   color: #4A453E;
 }
 table.items tbody tr:last-child td { border-bottom: none; }
 .th-c, .td-c { text-align: center; }
 .th-r, .td-r { text-align: right; }
 .item-title {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: .04em;
+  letter-spacing: 0.03em;
   color: #2A2521;
   line-height: 1.3;
   margin: 0;
+  padding-left: 2px;
 }
-.item-sub {
-  font-size: 9.5px;
-  color: #8C7A5D;
-  margin-top: 2px;
-}
+.item-sub { font-size: 9px; color: #8C7A5D; margin-top: 2px; padding-left: 2px; }
 .thumb {
-  width: 52px;
-  height: 44px;
-  border-radius: 6px;
-  overflow: hidden;
+  width: 48px;
+  height: 40px;
   border: 1px solid #E8DFC8;
   background: #FAF8F3;
   margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  text-align: center;
+  overflow: hidden;
 }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb span { color: #C9A44A; font-size: 8.5px; font-weight: 700; }
+.thumb img { width: 48px; height: 40px; display: block; object-fit: cover; }
+.thumb span { color: #C9A44A; font-size: 8px; font-weight: 700; line-height: 40px; }
 
-.bottom {
-  display: grid;
-  grid-template-columns: 1.15fr .85fr;
-  gap: 12px;
-  margin-top: auto;
-  align-items: start;
-}
+.bottom { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.bottom > tbody > tr > td { vertical-align: top; }
+.bottom-left { width: 55%; padding-right: 10px; }
+.bottom-right { width: 45%; }
+
+/* Panel wash ≈ linear-gradient(160deg, #FAF8F2, #F4EEE2) */
 .panel {
-  background: linear-gradient(160deg, #FAF8F2, #F4EEE2);
+  background: #F6F0E6;
   border: 1px solid #E8DFC8;
-  border-radius: 10px;
-  padding: 10px 12px;
+  padding: 9px 11px;
 }
 .panel-white {
-  background: rgba(255,255,255,.92);
+  background: #FFFEFB;
   border: 1px solid #E8DFC8;
-  border-radius: 10px;
-  padding: 8px 12px;
+  padding: 8px 11px;
   margin-top: 8px;
 }
 .panel-title {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: .16em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #2A2521;
-  padding-bottom: 5px;
-  border-bottom: 1px solid rgba(232,223,200,.75);
+  padding: 0 0 5px 2px;
+  border-bottom: 1px solid #E8DFC8;
   margin-bottom: 6px;
 }
-.panel-title.muted { color: #8C7A5D; font-size: 10px; letter-spacing: .14em; }
+.panel-title.muted { color: #8C7A5D; font-size: 9.5px; }
 .panel p {
-  margin: 0 0 6px;
-  font-size: 9.5px;
-  line-height: 1.5;
+  margin: 0 0 5px 0;
+  font-size: 9px;
+  line-height: 1.45;
   color: #4A453E;
 }
 .eng-title {
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 700;
-  letter-spacing: .1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #8C7A5D;
-  margin: 6px 0 4px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(232,223,200,.65);
+  margin: 6px 0 3px 0;
+  padding-top: 5px;
+  border-top: 1px solid #E8DFC8;
 }
-.eng-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 8px;
-  font-size: 9px;
+.eng-grid { width: 100%; border-collapse: collapse; }
+.eng-grid td {
+  font-size: 8.5px;
   color: #2A2521;
+  padding: 1px 6px 1px 0;
+  width: 50%;
 }
-.eng-grid div::before {
-  content: "✓ ";
-  color: #8C7A5D;
-  font-weight: 700;
-}
-.pay li {
-  list-style: none;
-  margin: 2px 0;
-  font-size: 9.5px;
-  color: #4A453E;
-}
-.pay li::before {
-  content: "✦ ";
-  color: #C9A44A;
-}
-.pay { margin: 0; padding: 0; }
+.eng-check { color: #8C7A5D; font-weight: 700; padding-right: 3px; }
 
-.merci {
-  margin-top: 8px;
+.pay { margin: 0; padding: 0; list-style: none; }
+.pay li {
+  margin: 2px 0;
+  font-size: 9px;
+  color: #4A453E;
+  list-style: none;
 }
+.pay-star { color: #C9A44A; padding-right: 3px; }
+
+.merci { margin-top: 8px; padding-left: 2px; }
 .merci-script {
-  font-family: 'Alex Brush', cursive;
-  font-size: 32px;
+  font-family: 'Alex Brush', DejaVu Sans, cursive;
+  font-size: 30px;
   color: #1F1C18;
   line-height: 1;
   display: block;
 }
 .merci-sub {
-  font-size: 10px;
+  font-size: 9.5px;
   color: #4A453E;
-  letter-spacing: .08em;
-  margin-top: -2px;
+  letter-spacing: 0.06em;
   display: block;
-  padding-left: 4px;
+  padding-left: 2px;
 }
 
 .totals .hint {
-  font-size: 8.5px;
+  font-size: 8px;
   color: #7C7267;
-  margin: -2px 0 8px;
+  margin: -2px 0 7px 0;
 }
-.t-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 6px;
-  font-size: 11px;
-}
+.t-row { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+.t-row td { padding: 2px 0; font-size: 10.5px; vertical-align: baseline; }
 .t-label {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
-  letter-spacing: .08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #5C554C;
 }
-.t-val { font-weight: 700; color: #2A2521; font-variant-numeric: tabular-nums; }
+.t-val { font-weight: 700; color: #2A2521; text-align: right; }
 .t-val.green { color: #2F6B4F; }
 .delivery-box {
-  background: rgba(255,255,255,.7);
-  border: 1px solid rgba(232,223,200,.7);
-  border-radius: 8px;
-  padding: 8px;
-  margin: 4px 0 8px;
+  background: #FFFEFB;
+  border: 1px solid #E8DFC8;
+  padding: 7px;
+  margin: 4px 0 8px 0;
 }
 .delivery-note {
-  font-size: 8px;
+  font-size: 7.5px;
   color: #8C7A5D;
   font-style: italic;
-  margin-top: 3px;
+  margin-top: 2px;
 }
+/* Total wash ≈ linear-gradient(90deg, #F8F3E9, #F4EBD7, #EFE4D0) */
 .total-box {
-  background: linear-gradient(90deg, #F8F3E9, #F4EBD7, #EFE4D0);
+  background: #F3EAD6;
   border: 1px solid #D5C29A;
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-.total-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  padding: 9px 11px;
 }
 .total-label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: .2em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #221E1B;
 }
 .total-hint {
-  font-size: 8px;
+  font-size: 7.5px;
   color: #7C7267;
   text-transform: uppercase;
-  font-weight: 600;
+  font-weight: 700;
+  text-align: right;
 }
 .total-amount {
   text-align: right;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   color: #8C7A5D;
-  margin-top: 4px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: .01em;
+  margin-top: 3px;
+  letter-spacing: 0.01em;
 }
 
+/* Page-2 footer — in-flow (NOT position:fixed) so it never repeats on page 1 */
 .p2-footer {
-  flex-shrink: 0;
   background: #F6F2EA;
   border-top: 1px solid #E8DFC8;
-  padding: 8px 28px 10px;
-  font-size: 9px;
+  padding: 5px 28px 4px 28px;
+  font-size: 7.5px;
   color: #6B645A;
+  page-break-inside: avoid;
 }
-.p2-footer-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
+.p2-footer-row {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  table-layout: fixed;
 }
-.p2-footer-top strong { color: #2A2521; }
-.p2-footer-page {
-  font-weight: 600;
-  letter-spacing: .2em;
-  color: #8C7A5D;
-  font-size: 10px;
+.p2-footer-row td {
+  padding: 1px 0;
+  vertical-align: middle;
+  font-size: 7.5px;
+  color: #4A453E;
+  line-height: 1.3;
 }
-.p2-footer-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding-top: 5px;
-  border-top: 1px solid rgba(232,223,200,.65);
-  font-size: 8.5px;
-  flex-wrap: wrap;
-}
-.p2-footer-bottom .links {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.p2-footer-bottom a {
+.p2-footer-row a {
   color: #4A453E;
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   white-space: nowrap;
 }
-.p2-footer-bottom a:hover { color: #8C7A5D; }
-.footer-ico {
-  width: 11px;
-  height: 11px;
-  display: inline-block;
-  flex-shrink: 0;
-  vertical-align: middle;
+.p2-footer-unit {
+  white-space: nowrap;
 }
-.dot { color: #C9A44A; }
+.p2-f-ico {
+  width: 8px;
+  height: 8px;
+  max-width: 8px;
+  max-height: 8px;
+  vertical-align: middle;
+  margin-right: 2px;
+  border: 0;
+}
+.p2-f-sep {
+  color: #C9A44A;
+  padding: 0 4px;
+  font-size: 7px;
+}
+.p2-footer-brand {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 3px;
+  border-top: 1px solid #E8DFC8;
+}
+.p2-footer-brand td {
+  vertical-align: middle;
+  padding: 3px 0 0 0;
+  font-size: 7.5px;
+  color: #6B645A;
+  line-height: 1.25;
+}
+.p2-footer-brand .brand-cell {
+  text-align: left;
+  padding-right: 12px;
+  white-space: nowrap;
+}
+.p2-footer-brand .brand-cell strong { color: #2A2521; }
+/* Reserved column so canvas page-index never overlaps contact/ICE text */
+.p2-footer-brand .page-slot {
+  width: 95px;
+  text-align: right;
+  white-space: nowrap;
+  padding: 0;
+}
+.dot { color: #C9A44A; padding: 0 5px; }
 </style>
 </head>
 <body>
 @php
     $fmt = static fn ($n) => number_format((float) $n, 2, ',', ' ').' MAD';
     $formatDate = static function ($value) {
-        if (! $value) return '';
+        if (! $value) {
+            return '';
+        }
         try {
             return \Illuminate\Support\Carbon::parse($value)->locale('fr')->translatedFormat('j M Y');
         } catch (\Throwable) {
@@ -638,7 +586,7 @@ table.items tbody tr:last-child td { border-bottom: none; }
     $clientContact = ($customer?->company_name && $customer?->contact_name) ? $customer->contact_name : null;
     $deliveryIncluded = (bool) $quotation->delivery_included || (float) $deliveryDisplay <= 0;
     $itemCount = $items->count();
-    $rowPad = $itemCount <= 2 ? '12px' : ($itemCount <= 4 ? '8px' : '6px');
+    $rowPad = $itemCount <= 2 ? '11px' : ($itemCount <= 4 ? '8px' : '6px');
     $thumbH = $itemCount <= 2 ? '48px' : ($itemCount <= 4 ? '40px' : '34px');
     $thumbW = $itemCount <= 2 ? '56px' : ($itemCount <= 4 ? '48px' : '40px');
     $presentation = [
@@ -670,7 +618,6 @@ table.items tbody tr:last-child td { border-bottom: none; }
         ?: 'https://maps.google.com/?q='.rawurlencode((string) ($settings->address ?: '17-19-21-23, Rue Mohamed Abdou Palmiers Casablanca'));
     $email = $settings->email ?: 'info@divanya.ma';
     $phoneDisplay = $settings->phone ?: '05 22 98 67 97';
-    // Split "05 22 98 67 97 / 05 22 99 42 47" into separate tel: links
     $phones = array_values(array_filter(array_map(
         static fn (string $p): string => trim($p),
         preg_split('/\s*\/\s*/', (string) $phoneDisplay) ?: []
@@ -683,120 +630,199 @@ table.items tbody tr:last-child td { border-bottom: none; }
     $instagramUrl = $settings->instagram_url ?: 'https://instagram.com/divanyaluxury';
     $addressDisplay = $settings->address
         ?: ($settings->showroom ?: '17-19-21-23, Rue Mohamed Abdou (Palmiers), Casablanca');
+
+    // DomPDF-safe 8×8 PNG icons (SVG sizing is unreliable in DomPDF)
+    $pngIcon = static function (callable $draw): string {
+        $im = imagecreatetruecolor(16, 16);
+        imagesavealpha($im, true);
+        $transparent = imagecolorallocatealpha($im, 0, 0, 0, 127);
+        imagefill($im, 0, 0, $transparent);
+        $draw($im);
+        ob_start();
+        imagepng($im);
+        $bin = ob_get_clean();
+        imagedestroy($im);
+
+        return 'data:image/png;base64,'.base64_encode($bin ?: '');
+    };
+
+    $icoPin = $pngIcon(static function ($im): void {
+        $gold = imagecolorallocate($im, 201, 164, 74);
+        imagefilledellipse($im, 8, 7, 10, 10, $gold);
+        $hole = imagecolorallocatealpha($im, 0, 0, 0, 127);
+        imagefilledellipse($im, 8, 7, 4, 4, $hole);
+        imagefilledpolygon($im, [8, 15, 4, 9, 12, 9], $gold);
+    });
+    $icoWa = $pngIcon(static function ($im): void {
+        $green = imagecolorallocate($im, 37, 211, 102);
+        $white = imagecolorallocate($im, 255, 255, 255);
+        imagefilledellipse($im, 8, 8, 14, 14, $green);
+        imagefilledpolygon($im, [4, 14, 6, 11, 8, 12], $green);
+        imageline($im, 5, 8, 7, 10, $white);
+        imageline($im, 7, 10, 11, 6, $white);
+    });
+    $icoIg = $pngIcon(static function ($im): void {
+        $pink = imagecolorallocate($im, 228, 64, 95);
+        imagerectangle($im, 2, 2, 13, 13, $pink);
+        imagerectangle($im, 3, 3, 12, 12, $pink);
+        imageellipse($im, 8, 8, 6, 6, $pink);
+        imagefilledellipse($im, 11, 5, 2, 2, $pink);
+    });
 @endphp
 
-{{-- PAGE 1 --}}
-<section class="page page-1">
-  <div class="gold-top"></div>
-  <header class="p1-header">
-    <div>
-      @if($logoSrc)
-        <img class="logo" src="{{ $logoSrc }}" alt="GROUPE DIVANYA LUXURY">
-      @else
-        <div style="font-size:22px;font-weight:700;letter-spacing:.2em;color:#C9A44A;">DIVANYA</div>
-        <div style="font-size:10px;letter-spacing:.35em;">LUXURY</div>
-      @endif
-    </div>
-    <div class="meta">
-      <h1 class="prop-title">PROPOSITION DE PRIX</h1>
-      <div class="meta-row"><span class="meta-label">DATE D'ÉMISSION</span><span class="meta-value">{{ $issueDate }}</span></div>
-      <div class="meta-row"><span class="meta-label">DURÉE DE VALIDITÉ DE L'OFFRE</span><span class="meta-value">{{ $validity }} jours</span></div>
-      <div class="meta-row"><span class="meta-label">NUMÉRO DE DEVIS</span><span class="meta-value">{{ $quotation->quotation_number }}</span></div>
-    </div>
-  </header>
+{{-- ===================== PAGE 1 — COVER ===================== --}}
+<div class="page page-1">
+  <table class="gold-top" cellspacing="0" cellpadding="0"><tr>
+    <td class="g1"></td><td class="g2"></td><td class="g3"></td><td class="g4"></td><td class="g5"></td>
+  </tr></table>
 
-  <div class="p1-body">
-    <div class="edition">
-      <span class="edition-label">ÉDITION LUXE &amp; AMÉNAGEMENT</span>
-      <span class="edition-line"></span>
-      <span class="edition-diamond">✦</span>
-    </div>
-
-    <div class="kicker"><span class="kicker-line"></span><span class="kicker-text">Présentation</span></div>
-    <h2 class="hero">L'ART D'AMÉNAGER VOS ESPACES</h2>
-    <div class="hero-underline"></div>
-
-    <div class="split">
-      <div class="copy">
-        @foreach($presentation as $p)
-          <p>{{ $p }}</p>
-        @endforeach
-        <p class="sign">DIVANYA — L’art d’aménager vos espaces avec élégance.</p>
-      </div>
-      <div>
-        <div class="frame">
-          <div class="frame-img">
-            @if($showroomSrc)
-              <img src="{{ $showroomSrc }}" alt="COLLECTION PRESTIGE">
-            @endif
-          </div>
-          <div class="collection"><i></i><span>COLLECTION PRESTIGE</span><i></i></div>
-        </div>
-      </div>
-    </div>
+  <div class="p1-pad">
+    <table class="hdr" cellspacing="0" cellpadding="0">
+      <tr>
+        <td style="width:42%;">
+          @if($logoSrc)
+            <img class="logo" src="{{ $logoSrc }}" alt="GROUPE DIVANYA LUXURY">
+          @else
+            <div style="font-size:20px;font-weight:700;letter-spacing:.18em;color:#C9A44A;padding-left:2px;">DIVANYA</div>
+            <div style="font-size:9px;letter-spacing:.3em;padding-left:2px;">LUXURY</div>
+          @endif
+        </td>
+        <td style="width:58%;">
+          <h1 class="prop-title">PROPOSITION DE PRIX</h1>
+          <table class="meta-table" cellspacing="0" cellpadding="0" align="right">
+            <tr>
+              <td class="meta-label">DATE D'ÉMISSION</td>
+              <td class="meta-value">{{ $issueDate }}</td>
+            </tr>
+            <tr>
+              <td class="meta-label">DURÉE DE VALIDITÉ DE L'OFFRE</td>
+              <td class="meta-value">{{ $validity }} jours</td>
+            </tr>
+            <tr>
+              <td class="meta-label">NUMÉRO DE DEVIS</td>
+              <td class="meta-value">{{ $quotation->quotation_number }}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
   </div>
 
-  <footer class="p1-footer">
-    <div class="rule"></div>
-    <div class="page-num">PAGE 01 — 02</div>
-  </footer>
-</section>
+  <div class="p1-body-pad">
+    <table class="edition" cellspacing="0" cellpadding="0">
+      <tr>
+        <td class="edition-label">ÉDITION LUXE &amp; AMÉNAGEMENT</td>
+        <td class="edition-line">&nbsp;</td>
+        <td class="edition-diamond">✦</td>
+      </tr>
+    </table>
 
-{{-- PAGE 2 --}}
-<section class="page page-2">
-  <div class="gold-top"></div>
-  <header class="p2-header">
-    <div>
-      @if($logoSrc)
-        <img class="logo-sm" src="{{ $logoSrc }}" alt="DIVANYA">
-      @else
-        <strong style="letter-spacing:.2em;color:#C9A44A;">DIVANYA</strong>
-      @endif
+    <div class="kicker">
+      <span class="kicker-line">&nbsp;</span><span class="kicker-text">Présentation</span>
     </div>
-    <div class="p2-meta">
-      <div>
-        <span class="lbl">Date d’émission</span>
-        <span class="val">{{ $issueDate }}</span>
-      </div>
-      <div class="sep"></div>
-      <div>
-        <span class="lbl">Durée de validité de l’offre</span>
-        <span class="val">{{ $validity }} jours</span>
-      </div>
-      <div class="sep"></div>
-      <div>
-        <span class="lbl">Numéro de Devis</span>
-        <span class="val">{{ $quotation->quotation_number }}</span>
-      </div>
-    </div>
-  </header>
+    <h2 class="hero">L'ART D'AMÉNAGER VOS ESPACES</h2>
+    <div class="hero-underline">&nbsp;</div>
 
-  <div class="p2-main">
+    <table class="split" cellspacing="0" cellpadding="0">
+      <tr>
+        <td class="split-copy copy">
+          @foreach($presentation as $p)
+            <p>{{ $p }}</p>
+          @endforeach
+          <p class="sign">DIVANYA — L’art d’aménager vos espaces avec élégance.</p>
+        </td>
+        <td class="split-frame">
+          <div class="frame">
+            <div class="frame-img">
+              @if($showroomSrc)
+                <img src="{{ $showroomSrc }}" alt="COLLECTION PRESTIGE">
+              @endif
+            </div>
+            <table class="collection" cellspacing="0" cellpadding="0">
+              <tr>
+                <td class="tick">&nbsp;</td>
+                <td>COLLECTION PRESTIGE</td>
+                <td class="tick">&nbsp;</td>
+              </tr>
+            </table>
+          </div>
+        </td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+{{-- ===================== PAGE 2 — DETAIL ===================== --}}
+<div class="page page-2">
+  <table class="p2-sheet" cellspacing="0" cellpadding="0">
+    <tr>
+      <td class="p2-sheet-main">
+        <table class="gold-top" cellspacing="0" cellpadding="0"><tr>
+          <td class="g1"></td><td class="g2"></td><td class="g3"></td><td class="g4"></td><td class="g5"></td>
+        </tr></table>
+
+        <div class="p2-pad">
+          <table class="p2-header" cellspacing="0" cellpadding="0">
+            <tr>
+              <td style="width:34%;">
+                @if($logoSrc)
+                  <img class="logo-sm" src="{{ $logoSrc }}" alt="DIVANYA">
+                @else
+                  <strong style="letter-spacing:.18em;color:#C9A44A;">DIVANYA</strong>
+                @endif
+              </td>
+              <td style="width:66%;">
+                <table class="p2-meta" cellspacing="0" cellpadding="0" align="right">
+                  <tr>
+                    <td class="lbl">DATE D'ÉMISSION</td>
+                    <td class="val">{{ $issueDate }}</td>
+                  </tr>
+                  <tr>
+                    <td class="lbl">DURÉE DE VALIDITÉ DE L'OFFRE</td>
+                    <td class="val">{{ $validity }} jours</td>
+                  </tr>
+                  <tr>
+                    <td class="lbl">NUMÉRO DE DEVIS</td>
+                    <td class="val">{{ $quotation->quotation_number }}</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <div class="p2-main-pad">
     <div class="client">
-      <div class="client-top">
-        <span class="client-kicker">✦ Client</span>
-        <span class="client-name">{{ $clientLabel }}</span>
-        @if($clientContact)
-          <span class="client-contact">— {{ $clientContact }}</span>
-        @endif
-      </div>
-      <div class="client-grid">
-        <div><span class="gold-ico">☎</span><strong>{{ $customer?->phone ?: '—' }}</strong></div>
-        <div><span class="gold-ico">✉</span>{{ $customer?->email ?: '—' }}</div>
-        <div><span class="gold-ico">⌖</span>{{ collect([$customer?->address, $customer?->city])->filter()->implode(', ') ?: 'Casablanca, Maroc' }}</div>
-      </div>
+      <table cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
+        <tr>
+          <td>
+            <span class="client-kicker">✦ Client</span>
+            <span class="client-name">{{ $clientLabel }}</span>
+            @if($clientContact)
+              <span class="client-contact">— {{ $clientContact }}</span>
+            @endif
+          </td>
+        </tr>
+      </table>
+      <table class="client-grid" cellspacing="0" cellpadding="0">
+        <tr>
+          <td><span class="gold-ico">☎</span><strong>{{ $customer?->phone ?: '—' }}</strong></td>
+          <td><span class="gold-ico">✉</span>{{ $customer?->email ?: '—' }}</td>
+          <td><span class="gold-ico">⌖</span>{{ collect([$customer?->address, $customer?->city])->filter()->implode(', ') ?: 'Casablanca, Maroc' }}</td>
+        </tr>
+      </table>
     </div>
 
     <div class="table-wrap">
-      <table class="items">
+      <table class="items" cellspacing="0" cellpadding="0">
         <thead>
           <tr>
-            <th class="th-c" style="width:62px;">APERÇU</th>
+            <th class="th-c" style="width:58px;">APERÇU</th>
             <th>DÉSIGNATION</th>
-            <th class="th-c" style="width:48px;">QTÉ</th>
-            <th class="th-r" style="width:118px;">PRIX UNITAIRE TTC</th>
-            <th class="th-c" style="width:72px;">REMISE %</th>
-            <th class="th-r" style="width:118px;">PRIX FINAL TTC</th>
+            <th class="th-c" style="width:44px;">QTÉ</th>
+            <th class="th-r" style="width:110px;">PRIX UNITAIRE TTC</th>
+            <th class="th-c" style="width:68px;">REMISE %</th>
+            <th class="th-r" style="width:110px;">PRIX FINAL TTC</th>
           </tr>
         </thead>
         <tbody>
@@ -810,9 +836,9 @@ table.items tbody tr:last-child td { border-bottom: none; }
               <td class="td-c" style="padding-top:{{ $rowPad }};padding-bottom:{{ $rowPad }};">
                 <div class="thumb" style="width:{{ $thumbW }};height:{{ $thumbH }};">
                   @if(!empty($item->pdf_image_src))
-                    <img src="{{ $item->pdf_image_src }}" alt="">
+                    <img src="{{ $item->pdf_image_src }}" alt="" style="width:{{ $thumbW }};height:{{ $thumbH }};">
                   @else
-                    <span>DIV</span>
+                    <span style="line-height:{{ $thumbH }};">DIV</span>
                   @endif
                 </div>
               </td>
@@ -827,138 +853,139 @@ table.items tbody tr:last-child td { border-bottom: none; }
               </td>
               <td class="td-c" style="font-weight:700;color:#2A2521;padding-top:{{ $rowPad }};padding-bottom:{{ $rowPad }};">{{ (int) $item->quantity }}</td>
               <td class="td-r" style="padding-top:{{ $rowPad }};padding-bottom:{{ $rowPad }};">{{ $fmt($unitTtc) }}</td>
-              <td class="td-c" style="font-weight:600;color:{{ $discount > 0 ? '#2F6B4F' : '#9E988E' }};padding-top:{{ $rowPad }};padding-bottom:{{ $rowPad }};">
+              <td class="td-c" style="font-weight:700;color:{{ $discount > 0 ? '#2F6B4F' : '#9E988E' }};padding-top:{{ $rowPad }};padding-bottom:{{ $rowPad }};">
                 {{ $discount > 0 ? number_format($discount, 0).' %' : '—' }}
               </td>
               <td class="td-r" style="font-weight:700;color:#8C7A5D;padding-top:{{ $rowPad }};padding-bottom:{{ $rowPad }};">{{ $fmt($finalTtc) }}</td>
             </tr>
           @empty
-            <tr><td colspan="6" style="text-align:center;color:#8C7A5D;padding:20px;">Aucun article</td></tr>
+            <tr><td colspan="6" style="text-align:center;color:#8C7A5D;padding:18px;">Aucun article</td></tr>
           @endforelse
         </tbody>
       </table>
     </div>
 
-    <div class="bottom">
-      <div>
-        <div class="panel">
-          <div class="panel-title">CONDITIONS GÉNÉRALES D’ACHAT</div>
-          <p>Validité de l'offre : {{ $validity }} jours à compter de la date d'émission. Délais de livraison convenus selon disponibilité. Les commandes ne peuvent faire l'objet d'annulation après validation du devis.</p>
-          <div class="eng-title">NOS ENGAGEMENTS</div>
-          <div class="eng-grid">
-            <div>Sélection mobilier &amp; déco</div>
-            <div>Projets résidentiels &amp; pros</div>
-            <div>Conseil personnalisé</div>
-            <div>Suivi jusqu'à livraison</div>
+    <table class="bottom" cellspacing="0" cellpadding="0">
+      <tr>
+        <td class="bottom-left">
+          <div class="panel">
+            <div class="panel-title">CONDITIONS GÉNÉRALES D’ACHAT</div>
+            <p>Validité de l'offre : {{ $validity }} jours à compter de la date d'émission. Délais de livraison convenus selon disponibilité. Les commandes ne peuvent faire l'objet d'annulation après validation du devis.</p>
+            <div class="eng-title">NOS ENGAGEMENTS</div>
+            <table class="eng-grid" cellspacing="0" cellpadding="0">
+              <tr>
+                <td><span class="eng-check">✓</span>Sélection mobilier &amp; déco</td>
+                <td><span class="eng-check">✓</span>Projets résidentiels &amp; pros</td>
+              </tr>
+              <tr>
+                <td><span class="eng-check">✓</span>Conseil personnalisé</td>
+                <td><span class="eng-check">✓</span>Suivi jusqu'à livraison</td>
+              </tr>
+            </table>
           </div>
-        </div>
-        <div class="panel-white">
-          <div class="panel-title muted">CONDITIONS DE RÈGLEMENT</div>
-          <ul class="pay">
-            <li><strong>Acompte à la commande : {{ $deposit }}%</strong></li>
-            <li><strong>Solde avant la livraison.</strong></li>
-            <li><strong>Délais de livraison : {{ $quotation->delivery_delay ?: 'Selon disponibilité' }}</strong></li>
-          </ul>
-        </div>
-        <div class="merci">
-          <span class="merci-script">Merci</span>
-          <span class="merci-sub">de votre confiance.</span>
-        </div>
-      </div>
-
-      <div class="panel totals">
-        <div class="panel-title">RÉCAPITULATIF DE L'OFFRE</div>
-        <div class="hint">Prix nets en dirhams marocains (MAD)</div>
-        <div class="t-row"><span class="t-label">TOTAL PRODUITS TTC</span><span class="t-val">{{ $fmt($productsTotalTtc) }}</span></div>
-        <div class="t-row"><span class="t-label">TVA ({{ $vatPct }}%)</span><span class="t-val">{{ $fmt($quotation->vat_amount) }}</span></div>
-        <div class="delivery-box">
-          <div class="t-row" style="margin:0;">
-            <span class="t-label">FRAIS DE LIVRAISON</span>
-            <span class="t-val {{ $deliveryIncluded ? 'green' : '' }}">{{ $deliveryIncluded ? 'Inclus' : $fmt($deliveryDisplay) }}</span>
+          <div class="panel-white">
+            <div class="panel-title muted">CONDITIONS DE RÈGLEMENT</div>
+            <ul class="pay">
+              <li><span class="pay-star">✦</span><strong>Acompte à la commande : {{ $deposit }}%</strong></li>
+              <li><span class="pay-star">✦</span><strong>Solde avant la livraison.</strong></li>
+              <li><span class="pay-star">✦</span><strong>Délais de livraison : {{ $quotation->delivery_delay ?: 'Selon disponibilité' }}</strong></li>
+            </ul>
           </div>
-          <div class="delivery-note">* Livraison hors Casablanca est payante</div>
-        </div>
-        <div class="total-box">
-          <div class="total-top">
-            <span class="total-label">TOTAL TTC</span>
-            <span class="total-hint">Net à régler</span>
+          <div class="merci">
+            <span class="merci-script">Merci</span>
+            <span class="merci-sub">de votre confiance.</span>
           </div>
-          <div class="total-amount">{{ $fmt($quotation->total_ttc) }}</div>
-        </div>
-      </div>
-    </div>
+        </td>
+        <td class="bottom-right">
+          <div class="panel totals">
+            <div class="panel-title">RÉCAPITULATIF DE L'OFFRE</div>
+            <div class="hint">Prix nets en dirhams marocains (MAD)</div>
+            <table class="t-row" cellspacing="0" cellpadding="0">
+              <tr>
+                <td class="t-label">TOTAL PRODUITS TTC</td>
+                <td class="t-val">{{ $fmt($productsTotalTtc) }}</td>
+              </tr>
+            </table>
+            <table class="t-row" cellspacing="0" cellpadding="0">
+              <tr>
+                <td class="t-label">TVA ({{ $vatPct }}%)</td>
+                <td class="t-val">{{ $fmt($quotation->vat_amount) }}</td>
+              </tr>
+            </table>
+            <div class="delivery-box">
+              <table class="t-row" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td class="t-label">FRAIS DE LIVRAISON</td>
+                  <td class="t-val {{ $deliveryIncluded ? 'green' : '' }}">{{ $deliveryIncluded ? 'Inclus' : $fmt($deliveryDisplay) }}</td>
+                </tr>
+              </table>
+              <div class="delivery-note">* Livraison hors Casablanca est payante</div>
+            </div>
+            <div class="total-box">
+              <table class="t-row" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td class="total-label">TOTAL TTC</td>
+                  <td class="total-hint">Net à régler</td>
+                </tr>
+              </table>
+              <div class="total-amount">{{ $fmt($quotation->total_ttc) }}</div>
+            </div>
+          </div>
+        </td>
+      </tr>
+    </table>
   </div>
-
-  <footer class="p2-footer">
-    <div class="p2-footer-top">
-      <div>
-        <strong>{{ $settings->company_name ?: 'GROUPE DIVANYA LUXURY' }}</strong>
-        <span> · 4 ESPACES BOUTIQUES · ICE : </span>
-        <strong>{{ $settings->ice }}</strong>
-      </div>
-      <div class="p2-footer-page">PAGE 02 — 02</div>
-    </div>
-    <div class="p2-footer-bottom">
-      <a href="{{ $mapsUrl }}" target="_blank" rel="noopener noreferrer" title="Localisation showroom">
-        <svg class="footer-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" stroke="#C9A44A" stroke-width="2"/>
-          <circle cx="12" cy="10" r="2.5" fill="#C9A44A"/>
-        </svg>
-        <span>{{ $addressDisplay }}</span>
-      </a>
-
-      <div class="links">
-        <a href="mailto:{{ $email }}" title="Envoyer un email">
-          <svg class="footer-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2" stroke="#C9A44A" stroke-width="2"/>
-            <path d="M4 7l8 6 8-6" stroke="#C9A44A" stroke-width="2" fill="none"/>
-          </svg>
-          <span>{{ $email }}</span>
-        </a>
-
-        <span class="dot">✦</span>
-
-        <span class="phone-links" style="display:inline-flex;align-items:center;gap:2px;">
-          <svg class="footer-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6.6 3.8c.5-.5 1.3-.5 1.8 0l2 2c.5.5.5 1.2.1 1.7L9.2 9.1c1.3 2.5 3.2 4.4 5.7 5.7l1.6-1.3c.5-.4 1.2-.4 1.7.1l2 2c.5.5.5 1.3 0 1.8l-1.2 1.2c-.7.7-1.7 1-2.7.8C10.5 18.4 5.6 13.5 4.6 7.3c-.2-1 .1-2 .8-2.7l1.2-1.2z" fill="#C9A44A"/>
-          </svg>
-          @foreach($phones as $i => $phone)
-            @if($i > 0)<span>/</span>@endif
-            <a href="tel:{{ preg_replace('/[^0-9+]/', '', $phone) }}" title="Appeler {{ $phone }}">
-              <span>{{ $phone }}</span>
-            </a>
-          @endforeach
-        </span>
-
-        @if($wa1)
-          <span class="dot">✦</span>
-          <a href="https://wa.me/{{ $wa1 }}" target="_blank" rel="noopener noreferrer" title="WhatsApp">
-            <svg class="footer-ico" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#25D366" d="M12.04 2c-5.46 0-9.91 4.43-9.91 9.9 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21h.01c5.46 0 9.9-4.43 9.9-9.9C21.95 6.43 17.5 2 12.04 2zm5.79 14.07c-.24.68-1.41 1.25-1.96 1.33-.5.07-1.14.1-1.84-.12-.42-.13-.97-.31-1.67-.61-2.94-1.27-4.85-4.23-5-4.42-.14-.19-1.18-1.57-1.18-3 0-1.42.74-2.12 1.01-2.41.26-.28.58-.35.77-.35h.55c.18 0 .42-.07.66.5.24.59.82 2.01.89 2.15.07.14.12.31.02.5-.09.19-.14.31-.28.48-.14.17-.29.37-.42.5-.14.14-.28.29-.12.56.16.28.71 1.17 1.53 1.9 1.05.93 1.93 1.22 2.21 1.36.28.14.44.12.6-.07.17-.19.7-.81.89-1.09.19-.28.37-.23.63-.14.26.09 1.66.78 1.95.93.28.14.47.21.54.33.07.12.07.69-.17 1.37z"/>
-            </svg>
-            <span>{{ $settings->whatsapp_number ?: '0661153279' }}</span>
-          </a>
-          @if($wa2)
-            <span>/</span>
-            <a href="https://wa.me/{{ $wa2 }}" target="_blank" rel="noopener noreferrer" title="WhatsApp 2">
-              <span>{{ $settings->whatsapp_number_2 }}</span>
-            </a>
-          @endif
-        @endif
-
-        <span class="dot">✦</span>
-
-        <a href="{{ $instagramUrl }}" target="_blank" rel="noopener noreferrer" title="Instagram DIVANYA Luxury">
-          <svg class="footer-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="5" stroke="#E4405F" stroke-width="2"/>
-            <circle cx="12" cy="12" r="4" stroke="#E4405F" stroke-width="2"/>
-            <circle cx="17.5" cy="6.5" r="1.2" fill="#E4405F"/>
-          </svg>
-          <span>Instagram</span>
-        </a>
-      </div>
-    </div>
-  </footer>
-</section>
+      </td>
+    </tr>
+    <tr>
+      <td class="p2-sheet-foot">
+        <div class="p2-footer">
+          <table class="p2-footer-row" cellspacing="0" cellpadding="0">
+            <tr>
+              <td>
+                <span class="p2-footer-unit"><a href="{{ $mapsUrl }}"><img class="p2-f-ico" src="{{ $icoPin }}" width="8" height="8" alt="">{{ $addressDisplay }}</a></span>
+                <span class="p2-f-sep">✦</span>
+                <span class="p2-footer-unit"><a href="mailto:{{ $email }}">✉ {{ $email }}</a></span>
+                <span class="p2-f-sep">✦</span>
+                <span class="p2-footer-unit">
+                  @foreach($phones as $i => $phone)
+                    @if($i === 0)☎ @endif
+                    @if($i > 0)<span> / </span>@endif
+                    <a href="tel:{{ preg_replace('/[^0-9+]/', '', $phone) }}">{{ $phone }}</a>
+                  @endforeach
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                @if($wa1)
+                  <span class="p2-footer-unit">
+                    <a href="https://wa.me/{{ $wa1 }}"><img class="p2-f-ico" src="{{ $icoWa }}" width="8" height="8" alt="">{{ $settings->whatsapp_number ?: '0661153279' }}</a>
+                    @if($wa2)
+                      <span> / </span>
+                      <a href="https://wa.me/{{ $wa2 }}">{{ $settings->whatsapp_number_2 }}</a>
+                    @endif
+                  </span>
+                  <span class="p2-f-sep">✦</span>
+                @endif
+                <span class="p2-footer-unit"><a href="{{ $instagramUrl }}"><img class="p2-f-ico" src="{{ $icoIg }}" width="8" height="8" alt="">Instagram</a></span>
+              </td>
+            </tr>
+          </table>
+          <table class="p2-footer-brand" cellspacing="0" cellpadding="0">
+            <tr>
+              <td class="brand-cell">
+                <strong>{{ $settings->company_name ?: 'GROUPE DIVANYA LUXURY' }}</strong>
+                <span> · 4 ESPACES BOUTIQUES · ICE : </span>
+                <strong>{{ $settings->ice }}</strong>
+              </td>
+              <td class="page-slot">&nbsp;</td>
+            </tr>
+          </table>
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
 </body>
 </html>

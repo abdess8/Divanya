@@ -1,10 +1,10 @@
 {
     "lato": {
-        "normal": "C:\\laragon\\www\\Divanya\\backend\\storage\\fonts\/lato_normal_1c986b489b4845d8b3773390ca3eb11c",
-        "bold": "C:\\laragon\\www\\Divanya\\backend\\storage\\fonts\/lato_bold_c446d4bd079a8c9ee4465888eac04c94",
-        "italic": "lato_italic_9cb69639f0af5e76d21988a31e6682b3"
+        "normal": "C:\\laragon\\www\\Divanya\\backend\\storage\\fonts\/lato_normal_74c48ea89ac31b76912a87ff904c586d",
+        "bold": "C:\\laragon\\www\\Divanya\\backend\\storage\\fonts\/lato_bold_892f87a8afc3109f742c103ebee8c9d3",
+        "italic": "lato_italic_507dbbdcdfafc68a4904b266f785bbc8"
     },
     "alex brush": {
-        "normal": "alex_brush_normal_bb2d9d551a7a20ec6329675fcb72d2e7"
+        "normal": "alex_brush_normal_2251f22401c5846246c86cc3b913e9c9"
     }
 }

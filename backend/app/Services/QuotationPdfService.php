@@ -4,9 +4,8 @@ namespace App\Services;
 
 use App\Models\CompanySetting;
 use App\Models\Quotation;
-use Illuminate\Support\Facades\File;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Str;
-use Spatie\Browsershot\Browsershot;
 use Symfony\Component\HttpFoundation\Response;
 
 class QuotationPdfService
@@ -50,7 +49,65 @@ class QuotationPdfService
     {
         $html = $this->makeHtml($quotation);
 
-        return $this->browsershot($html)->pdf();
+        $pdf = Pdf::loadHTML($html)
+            ->setPaper('a4', 'portrait')
+            ->setOption([
+                'isHtml5ParserEnabled' => true,
+                'isRemoteEnabled' => false,
+                'isFontSubsettingEnabled' => true,
+                'defaultFont' => 'DejaVu Sans',
+                'chroot' => base_path(),
+                'dpi' => 96,
+            ]);
+
+        $pdf->render();
+
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $fontMetrics = $dompdf->getFontMetrics();
+        $font = $fontMetrics->getFont('DejaVu Sans', 'bold');
+
+        // Page index lives in the @page bottom margin (16mm), not in HTML footers.
+        // DomPDF canvas y grows downward. text($x,$y) treats $y as the TOP of the glyphs
+        // (adapter does: addText(..., flip(y) - fontHeight, ...)).
+        // For ~10mm clearance below the glyphs:
+        //   textTop = pageHeight - clearanceBelow - fontHeight
+        $size = 7.0;
+        $color = [140 / 255, 122 / 255, 93 / 255]; // #8C7A5D
+        $gold = [201 / 255, 164 / 255, 74 / 255]; // #C9A44A
+        $rightMargin = 28.0;
+        $clearanceBelowPt = 10.0 * 72.0 / 25.4; // 10mm
+        $charSpace = 1.2;
+        $pageWidth = (float) $canvas->get_width();
+        $pageHeight = (float) $canvas->get_height();
+        $fontHeight = (float) $fontMetrics->getFontHeight($font, $size);
+        $textTopY = $pageHeight - $clearanceBelowPt - $fontHeight;
+        $ruleY = $textTopY - 4.0;
+
+        $canvas->page_script(function (int $pageNumber, int $pageCount, $pdfCanvas, $metrics) use (
+            $font,
+            $size,
+            $color,
+            $gold,
+            $rightMargin,
+            $charSpace,
+            $pageWidth,
+            $textTopY,
+            $ruleY
+        ): void {
+            $text = sprintf('PAGE %02d — %02d', $pageNumber, $pageCount);
+            $textWidth = $metrics->getTextWidth($text, $font, $size) + (max(mb_strlen($text) - 1, 0) * $charSpace);
+            $x = $pageWidth - $rightMargin - $textWidth;
+
+            if ($pageNumber === 1) {
+                $ruleW = 56.0;
+                $pdfCanvas->line($x + $textWidth - $ruleW, $ruleY, $x + $textWidth, $ruleY, $gold, 0.7);
+            }
+
+            $pdfCanvas->text($x, $textTopY, $text, $font, $size, $color, 0.0, $charSpace);
+        });
+
+        return $dompdf->output();
     }
 
     public function filename(Quotation $quotation): string
@@ -93,96 +150,10 @@ class QuotationPdfService
         ]);
     }
 
-    private function browsershot(string $html): Browsershot
-    {
-        $shot = Browsershot::html($html)
-            ->format('A4')
-            ->margins(0, 0, 0, 0)
-            ->showBackground()
-            ->emulateMedia('print')
-            ->waitUntilNetworkIdle()
-            ->timeout(90)
-            ->setOption('args', [
-                '--no-sandbox',
-                '--disable-setuid-sandbox',
-                '--disable-dev-shm-usage',
-                '--font-render-hinting=none',
-            ]);
-
-        $chrome = $this->chromePath();
-        if ($chrome) {
-            $shot->setChromePath($chrome);
-        }
-
-        $node = $this->nodePath();
-        if ($node) {
-            $shot->setNodeBinary($node);
-        }
-
-        $npm = $this->npmPath();
-        if ($npm) {
-            $shot->setNpmBinary($npm);
-        }
-
-        return $shot;
-    }
-
-    private function nodePath(): ?string
-    {
-        $candidates = [
-            env('NODE_BINARY'),
-            'C:\\laragon\\bin\\nodejs\\node-v22\\node.exe',
-            'C:\\Program Files\\nodejs\\node.exe',
-            '/usr/bin/node',
-        ];
-
-        foreach ($candidates as $path) {
-            if (is_string($path) && $path !== '' && is_file($path)) {
-                return $path;
-            }
-        }
-
-        return null;
-    }
-
-    private function npmPath(): ?string
-    {
-        $candidates = [
-            env('NPM_BINARY'),
-            'C:\\laragon\\bin\\nodejs\\node-v22\\npm.cmd',
-            'C:\\Program Files\\nodejs\\npm.cmd',
-            '/usr/bin/npm',
-        ];
-
-        foreach ($candidates as $path) {
-            if (is_string($path) && $path !== '' && is_file($path)) {
-                return $path;
-            }
-        }
-
-        return null;
-    }
-
-    private function chromePath(): ?string
-    {
-        $candidates = [
-            env('CHROME_PATH'),
-            'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-            'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-            '/usr/bin/google-chrome',
-            '/usr/bin/chromium-browser',
-            '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-        ];
-
-        foreach ($candidates as $path) {
-            if (is_string($path) && $path !== '' && is_file($path)) {
-                return $path;
-            }
-        }
-
-        return null;
-    }
-
+    /**
+     * DomPDF reads local TTF via @font-face file URLs (within chroot).
+     * Data-URI fonts are unreliable in DomPDF.
+     */
     private function fontFaceCss(): string
     {
         $faces = [
@@ -198,11 +169,9 @@ class QuotationPdfService
             if (! is_file($path)) {
                 continue;
             }
-            $uri = $this->toDataUri($path);
-            if (! $uri) {
-                continue;
-            }
-            $css .= "@font-face{font-family:'{$face['family']}';src:url('{$uri}') format('truetype');font-weight:{$face['weight']};font-style:{$face['style']};font-display:block;}";
+            // DomPDF expects forward slashes; path must stay under base_path() chroot.
+            $url = str_replace('\\', '/', $path);
+            $css .= "@font-face{font-family:'{$face['family']}';src:url('file://{$url}');font-weight:{$face['weight']};font-style:{$face['style']};}";
         }
 
         return $css;
