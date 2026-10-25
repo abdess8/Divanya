@@ -16,5 +16,6 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(RbacSeeder::class);
         $this->call(CrmDemoSeeder::class);
+        $this->call(StoreSeeder::class);
     }
 }

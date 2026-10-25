@@ -47,6 +47,7 @@ class PermissionCatalog
             'finance' => 'Finance',
             'tax_rates' => 'Taxes (TVA)',
             'audit' => 'Audit',
+            'store' => 'Boutique',
         ];
     }
 
@@ -134,6 +135,11 @@ class PermissionCatalog
             'audit' => [
                 'read' => ['name' => 'Voir le journal d’audit', 'description' => 'Consulter la traçabilité'],
             ],
+            'store' => [
+                'read' => ['name' => 'Voir la boutique', 'description' => 'Consulter la vitrine, les collections et la sélection'],
+                'update' => ['name' => 'Modifier la boutique', 'description' => 'Mettre à jour la vitrine, les collections, le menu et les réglages'],
+                'orders' => ['name' => 'Gérer les commandes boutique', 'description' => 'Suivre les commandes et les demandes clients'],
+            ],
         ];
     }
 
@@ -163,6 +169,7 @@ class PermissionCatalog
                 'quotations.read', 'quotations.create', 'quotations.update',
                 'quotations.duplicate', 'quotations.public_link', 'quotations.print', 'quotations.export',
                 'settings.read', 'finance.read', 'tax_rates.read',
+                'store.read', 'store.orders',
             ],
             'sales' => [
                 'dashboard.read', 'dashboard.sales',

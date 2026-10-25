@@ -32,7 +32,13 @@ export type NavigationSection =
   | 'finance'
   | 'settings'
   | 'appearance'
-  | 'audit';
+  | 'audit'
+  | 'storeVitrine'
+  | 'storeCollections'
+  | 'storeSelection'
+  | 'storeOrders'
+  | 'storeInquiries'
+  | 'storeSettings';
 
 interface AppContextType {
   currentUser: User | null;

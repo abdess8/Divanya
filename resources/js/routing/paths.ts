@@ -24,6 +24,12 @@ export const paths = {
   company: '/entreprise',
   appearance: '/apparence',
   audit: '/audit',
+  storeVitrine: '/boutique-admin/vitrine',
+  storeCollections: '/boutique-admin/collections',
+  storeSelection: '/boutique-admin/selection',
+  storeOrders: '/boutique-admin/commandes',
+  storeInquiries: '/boutique-admin/demandes',
+  storeSettings: '/boutique-admin/reglages',
   publicQuote: (token: string) => `/quote/public/${token}`,
 } as const;
 
@@ -58,6 +64,12 @@ export const SECTION_PATHS: Record<NavigationSection, string> = {
   settings: paths.company,
   appearance: paths.appearance,
   audit: paths.audit,
+  storeVitrine: paths.storeVitrine,
+  storeCollections: paths.storeCollections,
+  storeSelection: paths.storeSelection,
+  storeOrders: paths.storeOrders,
+  storeInquiries: paths.storeInquiries,
+  storeSettings: paths.storeSettings,
 };
 
 export const SECTION_PERMISSIONS: Record<
@@ -76,6 +88,12 @@ export const SECTION_PERMISSIONS: Record<
   settings: { anyOf: ['settings.read'] },
   appearance: { anyOf: ['settings.read'] },
   audit: { anyOf: ['audit.read'] },
+  storeVitrine: { anyOf: ['store.read', 'store.update'] },
+  storeCollections: { anyOf: ['store.read', 'store.update'] },
+  storeSelection: { anyOf: ['store.read', 'store.update'] },
+  storeOrders: { anyOf: ['store.read', 'store.update', 'store.orders'] },
+  storeInquiries: { anyOf: ['store.read', 'store.update', 'store.orders'] },
+  storeSettings: { anyOf: ['store.read', 'store.update'] },
 };
 
 /** Resolve sidebar section from the current pathname. */
@@ -94,6 +112,12 @@ export function sectionFromPathname(pathname: string): NavigationSection | null 
   if (path === '/entreprise' || path.startsWith('/entreprise/')) return 'settings';
   if (path === '/apparence' || path.startsWith('/apparence/')) return 'appearance';
   if (path === '/audit' || path.startsWith('/audit/')) return 'audit';
+  if (path === '/boutique-admin' || path === '/boutique-admin/vitrine') return 'storeVitrine';
+  if (path.startsWith('/boutique-admin/collections')) return 'storeCollections';
+  if (path.startsWith('/boutique-admin/selection')) return 'storeSelection';
+  if (path.startsWith('/boutique-admin/commandes')) return 'storeOrders';
+  if (path.startsWith('/boutique-admin/demandes')) return 'storeInquiries';
+  if (path.startsWith('/boutique-admin/reglages')) return 'storeSettings';
 
   return null;
 }

@@ -17,6 +17,13 @@ import {
   Palette,
   Building2,
   UserCog,
+  Store,
+  Images,
+  LayoutGrid,
+  Sparkles,
+  ShoppingBag,
+  MessageSquare,
+  Settings2,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -81,6 +88,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
       title: 'Apparence',
       items: [
         { id: 'appearance', label: 'Logo & couleurs', icon: Palette, visible: hasPermission('settings.read') },
+      ],
+    },
+    {
+      title: 'Boutique',
+      items: [
+        { id: 'storeVitrine', label: 'Vitrine', icon: Images, visible: hasAnyPermission(['store.read', 'store.update']) },
+        { id: 'storeCollections', label: 'Collections', icon: LayoutGrid, visible: hasAnyPermission(['store.read', 'store.update']) },
+        { id: 'storeSelection', label: 'Sélection', icon: Sparkles, visible: hasAnyPermission(['store.read', 'store.update']) },
+        { id: 'storeOrders', label: 'Commandes', icon: ShoppingBag, visible: hasAnyPermission(['store.read', 'store.update', 'store.orders']) },
+        { id: 'storeInquiries', label: 'Demandes', icon: MessageSquare, visible: hasAnyPermission(['store.read', 'store.update', 'store.orders']) },
+        { id: 'storeSettings', label: 'Réglages', icon: Settings2, visible: hasAnyPermission(['store.read', 'store.update']) },
       ],
     },
   ];
@@ -183,6 +201,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                 );
               })}
             </>
+          )}
+
+          {hasAnyPermission(['store.read', 'store.update', 'store.orders']) && (
+            <Link
+              to="/boutique"
+              target="_blank"
+              className="mt-4 flex items-center gap-2 px-3 py-2 text-[12px] text-[var(--color-text-secondary)] hover:text-[var(--color-text)]"
+            >
+              <Store className="h-4 w-4" />
+              Ouvrir la boutique
+            </Link>
           )}
         </nav>
 

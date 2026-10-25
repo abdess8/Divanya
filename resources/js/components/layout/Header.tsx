@@ -27,6 +27,12 @@ const sectionTitles: Record<NavigationSection, { title: string; subtitle: string
   settings: { title: 'Entreprise', subtitle: 'Identité & mentions légales' },
   appearance: { title: 'Apparence', subtitle: 'Logo & couleurs' },
   audit: { title: 'Audit', subtitle: 'Journal des actions' },
+  storeVitrine: { title: 'Vitrine', subtitle: 'Accueil de la boutique' },
+  storeCollections: { title: 'Collections', subtitle: 'Rayons de la boutique' },
+  storeSelection: { title: 'Sélection', subtitle: 'Produits mis en avant' },
+  storeOrders: { title: 'Commandes', subtitle: 'Demandes de la boutique' },
+  storeInquiries: { title: 'Demandes', subtitle: 'Contact et devis pro' },
+  storeSettings: { title: 'Réglages boutique', subtitle: 'Marque, menu et textes' },
 };
 
 /** Sections where a single header CTA makes sense (avoids duplicating page actions). */

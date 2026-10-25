@@ -64,6 +64,37 @@ const AppearanceView = lazy(() =>
 const PublicQuotationView = lazy(() =>
   import('./components/quotations/PublicQuotationView').then(m => ({ default: m.PublicQuotationView }))
 );
+const StoreApp = lazy(() => import('./store/StoreApp').then(m => ({ default: m.StoreApp })));
+const HomePage = lazy(() => import('./store/pages/HomePage').then(m => ({ default: m.HomePage })));
+const CatalogPage = lazy(() => import('./store/pages/CatalogPages').then(m => ({ default: m.CatalogPage })));
+const CollectionPage = lazy(() => import('./store/pages/CatalogPages').then(m => ({ default: m.CollectionPage })));
+const SearchPage = lazy(() => import('./store/pages/CatalogPages').then(m => ({ default: m.SearchPage })));
+const ProductPage = lazy(() => import('./store/pages/CatalogPages').then(m => ({ default: m.ProductPage })));
+const FavoritesPage = lazy(() => import('./store/pages/CatalogPages').then(m => ({ default: m.FavoritesPage })));
+const CartPage = lazy(() => import('./store/pages/CartPages').then(m => ({ default: m.CartPage })));
+const AccountPage = lazy(() => import('./store/pages/CartPages').then(m => ({ default: m.AccountPage })));
+const ContactPage = lazy(() => import('./store/pages/CartPages').then(m => ({ default: m.ContactPage })));
+const AboutPage = lazy(() => import('./store/pages/CartPages').then(m => ({ default: m.AboutPage })));
+const ProPage = lazy(() => import('./store/pages/CartPages').then(m => ({ default: m.ProPage })));
+const InspirationsPage = lazy(() => import('./store/pages/CartPages').then(m => ({ default: m.InspirationsPage })));
+const StoreVitrineView = lazy(() =>
+  import('./admin/store/StoreVitrineView').then(m => ({ default: m.StoreVitrineView }))
+);
+const StoreCollectionsView = lazy(() =>
+  import('./admin/store/StoreCatalogViews').then(m => ({ default: m.StoreCollectionsView }))
+);
+const StoreSelectionView = lazy(() =>
+  import('./admin/store/StoreCatalogViews').then(m => ({ default: m.StoreSelectionView }))
+);
+const StoreSettingsView = lazy(() =>
+  import('./admin/store/StoreCatalogViews').then(m => ({ default: m.StoreSettingsView }))
+);
+const StoreOrdersView = lazy(() =>
+  import('./admin/store/StoreOrdersView').then(m => ({ default: m.StoreOrdersView }))
+);
+const StoreInquiriesView = lazy(() =>
+  import('./admin/store/StoreOrdersView').then(m => ({ default: m.StoreInquiriesView }))
+);
 
 const SectionFallback = () => (
   <div className="flex h-full min-h-[40vh] items-center justify-center text-xs font-medium text-[var(--color-text-muted)]">
@@ -184,6 +215,28 @@ const AppRoutes: React.FC = () => (
         </Suspense>
       }
     />
+
+    <Route
+      path="/boutique"
+      element={
+        <Suspense fallback={<SectionFallback />}>
+          <StoreApp />
+        </Suspense>
+      }
+    >
+      <Route index element={<HomePage />} />
+      <Route path="produits" element={<CatalogPage />} />
+      <Route path="produits/:id" element={<ProductPage />} />
+      <Route path="collections/:slug" element={<CollectionPage />} />
+      <Route path="recherche" element={<SearchPage />} />
+      <Route path="panier" element={<CartPage />} />
+      <Route path="favoris" element={<FavoritesPage />} />
+      <Route path="compte" element={<AccountPage />} />
+      <Route path="a-propos" element={<AboutPage />} />
+      <Route path="contact" element={<ContactPage />} />
+      <Route path="professionnels" element={<ProPage />} />
+      <Route path="inspirations" element={<InspirationsPage />} />
+    </Route>
 
     <Route element={<AuthenticatedShell />}>
       <Route element={<MainLayout />}>
@@ -410,6 +463,56 @@ const AppRoutes: React.FC = () => (
             </RequirePermission>
           }
         />
+
+        <Route
+          path="boutique-admin/vitrine"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.storeVitrine.anyOf}>
+              <StoreVitrineView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="boutique-admin/collections"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.storeCollections.anyOf}>
+              <StoreCollectionsView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="boutique-admin/selection"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.storeSelection.anyOf}>
+              <StoreSelectionView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="boutique-admin/commandes"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.storeOrders.anyOf}>
+              <StoreOrdersView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="boutique-admin/demandes"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.storeInquiries.anyOf}>
+              <StoreInquiriesView />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="boutique-admin/reglages"
+          element={
+            <RequirePermission anyOf={SECTION_PERMISSIONS.storeSettings.anyOf}>
+              <StoreSettingsView />
+            </RequirePermission>
+          }
+        />
+        <Route path="boutique-admin" element={<Navigate to="/boutique-admin/vitrine" replace />} />
 
         <Route path="*" element={<NotFoundView />} />
       </Route>

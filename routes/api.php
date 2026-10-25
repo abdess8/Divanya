@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Admin\StoreAdminController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BootstrapController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\OpportunityController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
@@ -12,12 +14,20 @@ use App\Http\Controllers\ProductImportController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SettingsController;
-use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\Store\PublicStoreController;
 use App\Http\Controllers\TaxRateController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'time' => now()->toISOString()]));
+
+Route::get('/store', [PublicStoreController::class, 'show']);
+Route::get('/store/products', [PublicStoreController::class, 'products']);
+Route::get('/store/products/{product}', [PublicStoreController::class, 'product']);
+Route::get('/store/collections/{slug}', [PublicStoreController::class, 'collection']);
+Route::post('/store/orders', [PublicStoreController::class, 'storeOrder'])->middleware('throttle:10,1');
+Route::post('/store/inquiries', [PublicStoreController::class, 'storeInquiry'])->middleware('throttle:10,1');
+Route::get('/store/orders/track', [PublicStoreController::class, 'trackOrder'])->middleware('throttle:20,1');
 Route::get('/quotations/public/{token}', [QuotationController::class, 'publicShow']);
 Route::get('/quotations/public/{token}/pdf', [QuotationController::class, 'publicPdf']);
 Route::post('/quotations/public/{token}/accept', [QuotationController::class, 'publicAccept'])->middleware('throttle:10,1');
@@ -116,4 +126,17 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::delete('/permissions/{permission}', [PermissionController::class, 'destroy'])->middleware('permission:permissions.delete');
 
     Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.read');
+
+    Route::get('/store/admin', [StoreAdminController::class, 'show'])->middleware('permission:store.read,store.update,store.orders');
+    Route::put('/store/admin/settings', [StoreAdminController::class, 'updateSettings'])->middleware('permission:store.update');
+    Route::put('/store/admin/slides', [StoreAdminController::class, 'updateSlides'])->middleware('permission:store.update');
+    Route::put('/store/admin/collections', [StoreAdminController::class, 'updateCollections'])->middleware('permission:store.update');
+    Route::put('/store/admin/featured', [StoreAdminController::class, 'updateFeatured'])->middleware('permission:store.update');
+    Route::put('/store/admin/banners', [StoreAdminController::class, 'updateBanners'])->middleware('permission:store.update');
+    Route::put('/store/admin/menus', [StoreAdminController::class, 'updateMenus'])->middleware('permission:store.update');
+    Route::put('/store/admin/trust', [StoreAdminController::class, 'updateTrust'])->middleware('permission:store.update');
+    Route::get('/store/admin/orders', [StoreAdminController::class, 'orders'])->middleware('permission:store.read,store.update,store.orders');
+    Route::put('/store/admin/orders/{order}', [StoreAdminController::class, 'updateOrder'])->middleware('permission:store.orders,store.update');
+    Route::get('/store/admin/inquiries', [StoreAdminController::class, 'inquiries'])->middleware('permission:store.read,store.update,store.orders');
+    Route::put('/store/admin/inquiries/{inquiry}', [StoreAdminController::class, 'updateInquiry'])->middleware('permission:store.orders,store.update');
 });

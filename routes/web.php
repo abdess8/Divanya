@@ -53,6 +53,9 @@ Route::get('/audit', $spa)->name('audit.index');
 
 Route::get('/quote/public/{token}', $spa)->name('quotations.public');
 
+Route::get('/boutique/{any?}', $spa)->where('any', '.*')->name('store.index');
+Route::get('/boutique-admin/{any?}', $spa)->where('any', '.*')->name('store.admin');
+
 // Fallback for any other non-API frontend path (keeps refresh-safe SPA behaviour).
 Route::get('/{path}', $spa)
     ->where('path', '^(?!api(?:/|$)|sanctum(?:/|$)|assets(?:/|$)|build(?:/|$)|storage(?:/|$)|up(?:/|$)).*')
