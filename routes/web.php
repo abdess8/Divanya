@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\QuotationController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 /*
 |--------------------------------------------------------------------------
@@ -53,7 +54,23 @@ Route::get('/audit', $spa)->name('audit.index');
 
 Route::get('/quote/public/{token}', $spa)->name('quotations.public');
 
+// Serve public-disk files when the storage symlink is missing (shared hosts).
+Route::get('/storage/{path}', function (string $path) {
+    $path = str_replace('\\', '/', $path);
+    if ($path === '' || str_contains($path, '..')) {
+        abort(404);
+    }
+
+    if (! Storage::disk('public')->exists($path)) {
+        abort(404);
+    }
+
+    return response()->file(Storage::disk('public')->path($path), [
+        'Cache-Control' => 'public, max-age=604800',
+    ]);
+})->where('path', '.*')->name('storage.public');
+
 // Fallback for any other non-API frontend path (keeps refresh-safe SPA behaviour).
 Route::get('/{path}', $spa)
-    ->where('path', '^(?!api(?:/|$)|sanctum(?:/|$)|assets(?:/|$)|build(?:/|$)|storage(?:/|$)|up(?:/|$)).*')
+    ->where('path', '^(?!api(?:/|$)|sanctum(?:/|$)|assets(?:/|$)|build(?:/|$)|storage(?:/|$)|uploads(?:/|$)|up(?:/|$)).*')
     ->name('spa.fallback');

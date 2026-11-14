@@ -408,8 +408,8 @@ class ProductImportWizardTest extends TestCase
 
         $product = Product::query()->where('reference', 'DIV-IMG-1')->first();
         $this->assertNotNull($product);
-        $this->assertStringStartsWith('/storage/products/import/', (string) $product->image);
-        $relative = ltrim(str_replace('/storage/', '', (string) $product->image), '/');
+        $this->assertStringStartsWith('/uploads/products/import/', (string) $product->image);
+        $relative = ltrim(str_replace('/uploads/', '', (string) $product->image), '/');
         Storage::disk('public')->assertExists($relative);
     }
 
@@ -472,8 +472,8 @@ class ProductImportWizardTest extends TestCase
         $this->assertSame('Canapé A', $a->title);
         $this->assertSame('Canapé A', $a->description);
         $this->assertEquals(8500.0, (float) $a->selling_price_ht);
-        $this->assertStringStartsWith('/storage/products/import/', (string) $a->image);
-        $this->assertStringStartsWith('/storage/products/import/', (string) $b->image);
+        $this->assertStringStartsWith('/uploads/products/import/', (string) $a->image);
+        $this->assertStringStartsWith('/uploads/products/import/', (string) $b->image);
         $this->assertNotSame($a->image, $b->image);
     }
 
@@ -521,8 +521,8 @@ class ProductImportWizardTest extends TestCase
         $row10 = Product::query()->where('reference', 'DIV-ROW10')->first();
         $this->assertNotNull($row2);
         $this->assertNotNull($row10);
-        $this->assertStringStartsWith('/storage/products/import/', (string) $row10->image);
-        $this->assertFalse(str_starts_with((string) $row2->image, '/storage/products/import/'));
+        $this->assertStringStartsWith('/uploads/products/import/', (string) $row10->image);
+        $this->assertFalse(str_starts_with((string) $row2->image, '/uploads/products/import/'));
     }
 
     public function test_missing_embedded_image_imports_with_warning(): void
@@ -744,8 +744,47 @@ class ProductImportWizardTest extends TestCase
 
         $product = Product::query()->where('reference', 'DIV-PRIO-1')->first();
         $this->assertNotNull($product);
-        $this->assertStringStartsWith('/storage/products/import/', (string) $product->image);
+        $this->assertStringStartsWith('/uploads/products/import/', (string) $product->image);
         $this->assertNotSame('https://example.test/should-not-win.jpg', $product->image);
+    }
+
+    public function test_miroir_et_lustre_picture_in_cell_images_are_extracted(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->directrice);
+
+        $fixture = base_path('tests/Fixtures/miroir-et-lustre.xlsx');
+        $this->assertFileExists($fixture);
+
+        $file = new UploadedFile(
+            $fixture,
+            'miroir et lustre.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $parsed = $this->post('/api/products/import/parse', ['file' => $file], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->json();
+
+        $this->assertSame('reference', $parsed['suggestedMapping']['reference']);
+        $this->assertSame('designation', $parsed['suggestedMapping']['title']);
+        $this->assertSame('prix', $parsed['suggestedMapping']['selling_price_ht']);
+        $this->assertSame('image', $parsed['suggestedMapping']['image']);
+
+        $preview = $this->postJson("/api/products/import/{$parsed['importId']}/preview", [
+            'mapping' => $parsed['suggestedMapping'],
+            'duplicateStrategy' => 'ignore',
+        ])->assertOk()
+            ->assertJsonPath('canImport', true)
+            ->json();
+
+        $this->assertGreaterThanOrEqual(1, count($preview['preview']));
+        $first = $preview['preview'][0];
+        $this->assertSame('ILIO120BR', $first['reference']);
+        $this->assertTrue((bool) ($first['hasImage'] ?? false), 'ILIO120BR should have a rich-data cell image');
+        $this->assertStringStartsWith('/uploads/products/import/', (string) $first['image']);
     }
 
     public function test_client_picture_in_cell_richdata_images_are_extracted(): void
@@ -785,7 +824,7 @@ class ProductImportWizardTest extends TestCase
         $first = $preview['preview'][0];
         $this->assertSame('LOVELY240X120FU', $first['reference']);
         $this->assertTrue((bool) ($first['hasImage'] ?? false), 'LOVELY240X120FU should have a rich-data cell image');
-        $this->assertStringStartsWith('/storage/products/import/', (string) $first['image']);
+        $this->assertStringStartsWith('/uploads/products/import/', (string) $first['image']);
 
         $this->postJson("/api/products/import/{$parsed['importId']}/confirm", [
             'mapping' => $parsed['suggestedMapping'],
@@ -794,8 +833,8 @@ class ProductImportWizardTest extends TestCase
 
         $product = Product::query()->where('reference', 'LOVELY240X120FU')->first();
         $this->assertNotNull($product);
-        $this->assertStringStartsWith('/storage/products/import/', (string) $product->image);
-        Storage::disk('public')->assertExists(ltrim(str_replace('/storage/', '', (string) $product->image), '/'));
+        $this->assertStringStartsWith('/uploads/products/import/', (string) $product->image);
+        Storage::disk('public')->assertExists(ltrim(str_replace('/uploads/', '', (string) $product->image), '/'));
     }
 
     public function test_duplicate_column_mapping_rejected(): void

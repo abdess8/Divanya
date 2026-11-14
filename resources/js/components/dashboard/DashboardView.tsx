@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { formatMAD } from '../../lib/formatters';
@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
   Plus,
   Users,
+  Calendar,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -23,6 +24,63 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
+
+type PeriodPreset = 'all' | 'yesterday' | 'last_month' | 'custom';
+
+function startOfDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function endOfDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+
+function parseEntityDate(value?: string | null): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function resolvePeriodRange(
+  preset: PeriodPreset,
+  customFrom: string,
+  customTo: string
+): { from: Date | null; to: Date | null } {
+  const now = new Date();
+
+  if (preset === 'yesterday') {
+    const day = new Date(now);
+    day.setDate(day.getDate() - 1);
+    return { from: startOfDay(day), to: endOfDay(day) };
+  }
+
+  if (preset === 'last_month') {
+    const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const to = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+    return { from, to };
+  }
+
+  if (preset === 'custom') {
+    return {
+      from: customFrom ? startOfDay(new Date(customFrom)) : null,
+      to: customTo ? endOfDay(new Date(customTo)) : null,
+    };
+  }
+
+  return { from: null, to: null };
+}
+
+function inPeriod(date: Date | null, from: Date | null, to: Date | null): boolean {
+  if (!from && !to) return true;
+  if (!date) return false;
+  if (from && date < from) return false;
+  if (to && date > to) return false;
+  return true;
+}
 
 export const DashboardView: React.FC = () => {
   const {
@@ -38,10 +96,24 @@ export const DashboardView: React.FC = () => {
   const { hasPermission } = usePermissions();
   const canCreateQuote = hasPermission('quotations.create');
 
-  const acceptedQuotes = quotations.filter(q => q.status === 'Accepté');
+  const [period, setPeriod] = useState<PeriodPreset>('all');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+
+  const { from: periodFrom, to: periodTo } = resolvePeriodRange(period, customFrom, customTo);
+
+  const filteredQuotations = quotations.filter(q =>
+    inPeriod(parseEntityDate(q.createdAt || q.date), periodFrom, periodTo)
+  );
+
+  const filteredOpportunities = opportunities.filter(o =>
+    inPeriod(parseEntityDate(o.createdAt || o.createdDate || o.updatedAt), periodFrom, periodTo)
+  );
+
+  const acceptedQuotes = filteredQuotations.filter(q => q.status === 'Accepté');
   const acceptedValueTTC = acceptedQuotes.reduce((acc, q) => acc + q.totalTTC, 0);
 
-  const activeOpportunities = opportunities.filter(
+  const activeOpportunities = filteredOpportunities.filter(
     o => !o.archived && o.status !== 'Gagné' && o.status !== 'Perdu'
   );
   const totalPipelineTTC = activeOpportunities.reduce(
@@ -53,49 +125,60 @@ export const DashboardView: React.FC = () => {
     0
   );
 
-  const monthlyData = [
-    { month: 'Jan', montant: 180000 },
-    { month: 'Fév', montant: 260000 },
-    { month: 'Mar', montant: 340000 },
-    { month: 'Avr', montant: 310000 },
-    { month: 'Mai', montant: 520000 },
-    { month: 'Juin', montant: 440000 },
-  ];
+  const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+  const monthlyBuckets = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (5 - index));
+    return {
+      key: `${date.getFullYear()}-${date.getMonth()}`,
+      month: months[date.getMonth()],
+      montant: 0,
+    };
+  });
+  for (const quote of filteredQuotations) {
+    const date = parseEntityDate(quote.createdAt || quote.date);
+    if (!date) continue;
+    const key = `${date.getFullYear()}-${date.getMonth()}`;
+    const bucket = monthlyBuckets.find(item => item.key === key);
+    if (bucket) bucket.montant += quote.totalTTC || 0;
+  }
+  const monthlyData = monthlyBuckets.map(({ month, montant }) => ({ month, montant }));
 
   const pipelineData = [
     {
       name: 'Nouveau',
       fullName: 'Nouveau contact',
-      count: opportunities.filter(o => o.status === 'Nouveau contact' && !o.archived).length,
+      count: filteredOpportunities.filter(o => o.status === 'Nouveau contact' && !o.archived).length,
     },
     {
       name: 'Discussion',
       fullName: 'En discussion',
-      count: opportunities.filter(o => o.status === 'En discussion' && !o.archived).length,
+      count: filteredOpportunities.filter(o => o.status === 'En discussion' && !o.archived).length,
     },
     {
       name: 'À préparer',
       fullName: 'Devis à préparer',
-      count: opportunities.filter(o => o.status === 'Devis à préparer' && !o.archived).length,
+      count: filteredOpportunities.filter(o => o.status === 'Devis à préparer' && !o.archived).length,
     },
     {
       name: 'Envoyé',
       fullName: 'Devis envoyé',
-      count: opportunities.filter(o => o.status === 'Devis envoyé' && !o.archived).length,
+      count: filteredOpportunities.filter(o => o.status === 'Devis envoyé' && !o.archived).length,
     },
     {
       name: 'Négociation',
       fullName: 'Négociation',
-      count: opportunities.filter(o => o.status === 'Négociation' && !o.archived).length,
+      count: filteredOpportunities.filter(o => o.status === 'Négociation' && !o.archived).length,
     },
     {
       name: 'Gagné',
       fullName: 'Gagné',
-      count: opportunities.filter(o => o.status === 'Gagné' && !o.archived).length,
+      count: filteredOpportunities.filter(o => o.status === 'Gagné' && !o.archived).length,
     },
   ];
 
-  const recentQuotes = quotations.slice(0, 6);
+  const recentQuotes = filteredQuotations.slice(0, 6);
   const topOpportunities = [...activeOpportunities]
     .sort(
       (a, b) =>
@@ -103,6 +186,15 @@ export const DashboardView: React.FC = () => {
         (a.estimatedAmountTTC || a.estimatedValue || 0)
     )
     .slice(0, 5);
+
+  const periodLabel =
+    period === 'yesterday'
+      ? 'Hier'
+      : period === 'last_month'
+        ? 'Mois dernier'
+        : period === 'custom'
+          ? 'Période personnalisée'
+          : 'Toute la période';
 
   const chartTooltipStyle = {
     backgroundColor: 'var(--color-bg-elevated)',
@@ -122,23 +214,76 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="p-5 sm:p-8 space-y-6 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <p className="text-sm text-[var(--color-text-secondary)] capitalize">{todayLabel}</p>
-        <div className="flex items-center gap-2">
-          <AppButton variant="secondary" size="sm" onClick={() => setActiveSection('opportunities')}>
-            Voir le pipeline
-          </AppButton>
-          {canCreateQuote && (
-            <AppButton
-              id="dashboard-new-quote-btn"
-              size="sm"
-              leftIcon={<Plus className="w-3.5 h-3.5" />}
-              onClick={() => openBuilder()}
-            >
-              Nouveau devis
-            </AppButton>
-          )}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <p className="text-sm text-[var(--color-text-secondary)] capitalize">{todayLabel}</p>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[11px] text-[var(--color-text-muted)] mr-0.5">
+                <Calendar className="w-3.5 h-3.5" />
+                Période
+              </span>
+              {(
+                [
+                  { id: 'all', label: 'Tout' },
+                  { id: 'yesterday', label: 'Hier' },
+                  { id: 'last_month', label: 'Mois dernier' },
+                  { id: 'custom', label: 'Calendrier' },
+                ] as const
+              ).map(option => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setPeriod(option.id)}
+                  className={`h-8 px-2.5 rounded-[var(--radius-md)] text-[11px] font-medium border transition-colors cursor-pointer ${
+                    period === option.id
+                      ? 'bg-[var(--color-primary-muted)] border-[var(--color-primary)] text-[var(--color-text)]'
+                      : 'bg-[var(--color-bg-elevated)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)]'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <AppButton variant="secondary" size="sm" onClick={() => setActiveSection('opportunities')}>
+                Voir le pipeline
+              </AppButton>
+              {canCreateQuote && (
+                <AppButton
+                  id="dashboard-new-quote-btn"
+                  size="sm"
+                  leftIcon={<Plus className="w-3.5 h-3.5" />}
+                  onClick={() => openBuilder()}
+                >
+                  Nouveau devis
+                </AppButton>
+              )}
+            </div>
+          </div>
         </div>
+        {period === 'custom' && (
+          <div className="flex flex-wrap items-center gap-2 justify-end">
+            <label className="text-[11px] text-[var(--color-text-muted)] flex items-center gap-1.5">
+              Du
+              <input
+                type="date"
+                value={customFrom}
+                onChange={e => setCustomFrom(e.target.value)}
+                className="app-input h-8 text-[11px] w-[140px]"
+              />
+            </label>
+            <label className="text-[11px] text-[var(--color-text-muted)] flex items-center gap-1.5">
+              Au
+              <input
+                type="date"
+                value={customTo}
+                onChange={e => setCustomTo(e.target.value)}
+                className="app-input h-8 text-[11px] w-[140px]"
+              />
+            </label>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -189,7 +334,7 @@ export const DashboardView: React.FC = () => {
               </p>
             </div>
             <span className="text-[10px] font-medium text-[var(--color-text-muted)] bg-[var(--color-bg-subtle)] px-2 py-1 rounded-[var(--radius-sm)]">
-              2025
+              {periodLabel}
             </span>
           </div>
 

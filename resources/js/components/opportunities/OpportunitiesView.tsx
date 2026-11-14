@@ -306,13 +306,13 @@ export const OpportunitiesView: React.FC = () => {
       <div className="bg-[var(--color-bg-elevated)] px-2.5 py-2 sm:px-3 rounded-[var(--radius-lg)] border border-[var(--color-border)]">
         <div className="flex items-center gap-1.5 w-full min-w-0">
           <div className="relative flex-1 min-w-0 max-w-[200px]">
-            <Search className="w-3 h-3 text-[var(--color-text-muted)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[var(--color-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={searchFilter}
               onChange={e => setSearchFilter(e.target.value)}
               placeholder="Filtrer…"
-              className="app-input pl-7 pr-2 h-8 text-[11px] w-full"
+              className="app-input pl-9 pr-2 h-8 text-[11px] w-full"
             />
           </div>
 

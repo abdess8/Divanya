@@ -256,6 +256,12 @@ class QuotationPdfService
                 $candidates[] = storage_path('app/public/'.ltrim(substr($url, strlen('/storage/')), '/'));
             }
 
+            if (str_starts_with($url, '/uploads/')) {
+                $uploadsRelative = ltrim(substr($url, strlen('/uploads/')), '/');
+                $candidates[] = public_path('uploads/'.$uploadsRelative);
+                $candidates[] = storage_path('app/public/'.$uploadsRelative);
+            }
+
             $relative = ltrim(parse_url($url, PHP_URL_PATH) ?: $url, '/');
             $candidates[] = public_path($relative);
             $candidates[] = storage_path('app/public/'.$relative);

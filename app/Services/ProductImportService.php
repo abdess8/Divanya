@@ -1040,7 +1040,7 @@ class ProductImportService
             return $this->imageExtractor->storeValidatedBinary($binary, $ext, null, 0, 0);
         }
 
-        if (preg_match('#^(https?://|/storage/)#i', $raw)) {
+        if (preg_match('#^(https?://|/(storage|uploads)/)#i', $raw)) {
             return $raw;
         }
 

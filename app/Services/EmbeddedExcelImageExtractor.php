@@ -812,6 +812,19 @@ class EmbeddedExcelImageExtractor
             Storage::disk('public')->put($path, $binary);
         }
 
-        return '/storage/'.$path;
+        // Mirror into a real public/uploads directory so images work on hosts
+        // where `php artisan storage:link` / symlinks are unavailable (e.g. Hostinger).
+        if (! app()->runningUnitTests()) {
+            $mirrorPath = public_path('uploads/'.$path);
+            $mirrorDir = dirname($mirrorPath);
+            if (! is_dir($mirrorDir)) {
+                mkdir($mirrorDir, 0755, true);
+            }
+            if (! is_file($mirrorPath)) {
+                file_put_contents($mirrorPath, $binary);
+            }
+        }
+
+        return '/uploads/'.$path;
     }
 }

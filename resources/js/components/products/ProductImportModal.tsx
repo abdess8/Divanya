@@ -610,10 +610,21 @@ export const ProductImportModal: React.FC = () => {
                                   src={String(row.image)}
                                   alt=""
                                   className="h-9 w-9 object-cover rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)]"
+                                  onError={event => {
+                                    event.currentTarget.style.display = 'none';
+                                    const fallback = event.currentTarget.nextElementSibling;
+                                    if (fallback instanceof HTMLElement) {
+                                      fallback.style.display = 'inline';
+                                    }
+                                  }}
                                 />
-                              ) : (
-                                <span className="text-[var(--color-text-muted)]">No image</span>
-                              )}
+                              ) : null}
+                              <span
+                                className="text-[var(--color-text-muted)]"
+                                style={{ display: hasImage && row.image ? 'none' : 'inline' }}
+                              >
+                                No image
+                              </span>
                             </td>
                             <td className="px-3 py-2.5">
                               <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-medium ${statusTone}`}>
