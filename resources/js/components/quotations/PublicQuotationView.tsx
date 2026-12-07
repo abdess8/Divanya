@@ -3,7 +3,8 @@ import { Quotation, CompanySettings } from '../../types';
 import { api, ApiError } from '../../services/api';
 import { Quotation3PageDocument } from './Quotation3PageDocument';
 import { DivanyaLogo } from '../brand/DivanyaLogo';
-import { publicQuotationPdfUrl, normalizeMoroccoWhatsApp } from '../../lib/quotationPdf';
+import { publicQuotationPdfUrl } from '../../lib/quotationPdf';
+import { paths } from '../../routing/paths';
 import { formatMAD, formatDateFR } from '../../lib/formatters';
 import {
   Download,
@@ -31,6 +32,14 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
   const [confirmAction, setConfirmAction] = useState<'accept' | 'reject' | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [isStaff, setIsStaff] = useState(false);
+
+  useEffect(() => {
+    api
+      .getSession()
+      .then((session) => setIsStaff(Boolean(session?.user)))
+      .catch(() => setIsStaff(false));
+  }, []);
 
   useEffect(() => {
     const loadQuote = async () => {
@@ -135,13 +144,8 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
     window.location.href = 'https://divanya.ma/';
   };
 
-  const handleRequestChange = () => {
-    const phone = normalizeMoroccoWhatsApp(companySettings.whatsappNumber || '0661153279');
-    const text = encodeURIComponent(
-      `Bonjour, je souhaite modifier mon devis ${quotation.quotationNumber}.`
-    );
-    const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const handleEditInDashboard = () => {
+    window.location.href = paths.quotationEdit(quotation.quotationNumber);
   };
 
   const handleRejectConfirm = async () => {
@@ -228,15 +232,17 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
 
               {statusBanner}
 
+              {isStaff && (
+                    <button
+                      onClick={handleEditInDashboard}
+                      className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-[#C9A44A]" />
+                      <span>Modifier le devis</span>
+                    </button>
+              )}
               {!locked && (
                 <>
-                  <button
-                    onClick={handleRequestChange}
-                    className="py-2 px-3 bg-[#FFFFFF] hover:bg-[#FAF8F1] text-[#4A453E] text-xs font-semibold uppercase tracking-wider rounded-[11px] border border-[#E9DFCE] flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5 text-[#C9A44A]" />
-                    <span>Modifier le devis</span>
-                  </button>
                   <button
                     onClick={() => setConfirmAction('accept')}
                     disabled={busy !== null}
