@@ -14,6 +14,14 @@
             content="Système d'administration des ventes et générateur de devis de luxe pour le showroom GROUPE DIVANYA LUXURY à Casablanca."
         >
         <meta property="og:type" content="website">
+        <meta property="og:site_name" content="Divanya Luxury">
+        <meta property="og:image" content="https://sales.divanya.ma/og-divanya.jpg">
+        <meta property="og:image:secure_url" content="https://sales.divanya.ma/og-divanya.jpg">
+        <meta property="og:image:type" content="image/jpeg">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="Showroom Divanya Luxury à Casablanca">
+        <meta name="twitter:image" content="https://sales.divanya.ma/og-divanya.jpg">
         <meta name="twitter:card" content="summary_large_image">
         <link rel="icon" type="image/png" href="/favicon.png">
         <link rel="apple-touch-icon" href="/favicon.png">
