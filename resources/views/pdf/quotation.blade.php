@@ -343,7 +343,7 @@
               <td class="t-value">{{ $fmt($productsTotalTtc) }}</td>
             </tr>
             <tr class="t-row">
-              <td class="t-label">TVA ({{ $vatPct }}%)</td>
+              <td class="t-label">Dont TVA Incluse ({{ $vatPct }}%)</td>
               <td class="t-value">{{ $fmt($quotation->vat_amount) }}</td>
             </tr>
             <tr class="t-row">

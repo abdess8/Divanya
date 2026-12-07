@@ -528,7 +528,7 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
               </div>
 
               <div className="flex justify-between text-xs font-medium text-slate-600">
-                <span>TVA ({(vatRate * 100).toFixed(0)}%)</span>
+                <span>Dont TVA Incluse ({(vatRate * 100).toFixed(0)}%)</span>
                 <span className="font-bold text-slate-900 font-mono">{formatMAD(vatAmount)}</span>
               </div>
 

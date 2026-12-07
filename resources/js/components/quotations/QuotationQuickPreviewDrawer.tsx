@@ -292,7 +292,7 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
                 </span>
               </div>
               <div className="flex justify-between text-[#7A7A7A]">
-                <span>TVA ({((quotation.vatRate || 0.2) * 100).toFixed(0)}%)</span>
+                <span>Dont TVA Incluse ({((quotation.vatRate || 0.2) * 100).toFixed(0)}%)</span>
                 <span className="font-mono font-medium text-[#171717] dark:text-white">{formatMAD(quotation.vatAmount)}</span>
               </div>
               <div className="flex justify-between text-[#7A7A7A]">

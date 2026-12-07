@@ -550,7 +550,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
 
               <div className="flex justify-between items-baseline text-xs font-medium text-[#7C7267]">
                 <span className="text-[9px] uppercase font-bold text-[#5C554C] tracking-wider">
-                  TVA ({(vatRate * 100).toFixed(0)}%)
+                  Dont TVA Incluse ({(vatRate * 100).toFixed(0)}%)
                 </span>
                 <span className="font-bold text-[#2A2521] text-xs tabular-nums">
                   {formatMAD(vatAmount)}

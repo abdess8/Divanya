@@ -908,7 +908,7 @@ table.items tbody tr:last-child td { border-bottom: none; }
             </table>
             <table class="t-row" cellspacing="0" cellpadding="0">
               <tr>
-                <td class="t-label">TVA ({{ $vatPct }}%)</td>
+                <td class="t-label">Dont TVA Incluse ({{ $vatPct }}%)</td>
                 <td class="t-val">{{ $fmt($quotation->vat_amount) }}</td>
               </tr>
             </table>
