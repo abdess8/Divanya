@@ -60,7 +60,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobile }) => {
       <div className="flex items-center gap-3 shrink-0 min-w-0">
         <button
           onClick={onOpenMobile}
-          className="p-2 -ml-2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] lg:hidden cursor-pointer"
+          className="p-2 -ml-2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] xl:hidden cursor-pointer"
           aria-label="Ouvrir le menu"
         >
           <Menu className="w-5 h-5" />

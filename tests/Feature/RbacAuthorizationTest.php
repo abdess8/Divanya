@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\CrmDemoSeeder;
@@ -81,7 +82,7 @@ class RbacAuthorizationTest extends TestCase
 
     public function test_super_admin_can_create_role_and_assign_permissions(): void
     {
-        $permissionId = \App\Models\Permission::query()->where('slug', 'products.read')->value('id');
+        $permissionId = Permission::query()->where('slug', 'products.read')->value('id');
 
         $role = $this->actingAs($this->admin)->postJson('/api/roles', [
             'name' => 'Atelier',
@@ -137,6 +138,17 @@ class RbacAuthorizationTest extends TestCase
         $this->actingAs($this->sales)
             ->deleteJson('/api/quotations/'.$created['id'])
             ->assertForbidden();
+    }
+
+    public function test_manager_editing_a_colleague_quotation_keeps_the_original_commercial(): void
+    {
+        $manager = User::factory()->salesManager()->create(['email' => 'manager@example.test']);
+
+        $this->actingAs($manager)
+            ->putJson('/api/quotations/quot-1', ['projectTitle' => 'Salon modifié'])
+            ->assertOk()
+            ->assertJsonPath('commercialId', 'usr-2')
+            ->assertJsonPath('projectTitle', 'Salon modifié');
     }
 
     public function test_dashboard_payload_is_permission_scoped(): void

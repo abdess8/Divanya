@@ -176,7 +176,7 @@ class QuotationService
         return [
             'quotation_number' => $number,
             'customer_id' => $input['customerId'],
-            'commercial_id' => Access::assignedUserId($actor, 'sales', $input['commercialId'] ?? null),
+            'commercial_id' => Access::assignedUserId($actor, 'quotations', $input['commercialId'] ?? null),
             'opportunity_id' => $input['opportunityId'] ?? null,
             'project_title' => $input['projectTitle'] ?? "Projet d'Aménagement",
             'delivery_location' => $input['deliveryLocation'] ?? 'Casablanca, Maroc',

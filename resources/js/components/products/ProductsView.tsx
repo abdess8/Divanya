@@ -631,7 +631,7 @@ export const ProductsView: React.FC = () => {
       ) : (
         <div className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-[var(--radius-lg)] overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="app-table min-w-[860px]">
+            <table className="app-table min-w-[620px] lg:min-w-[860px]">
               <thead>
                 <tr>
                   {canBulk && (
@@ -647,8 +647,8 @@ export const ProductsView: React.FC = () => {
                   <th className="w-14" />
                   <th>Référence & titre</th>
                   <th>Catégorie</th>
-                  <th>Dimensions</th>
-                  <th className="text-right">Prix HT</th>
+                  <th className="hidden lg:table-cell">Dimensions</th>
+                  <th className="text-right hidden lg:table-cell">Prix HT</th>
                   <th className="text-right">Prix TTC</th>
                   <th className="text-center">Stock</th>
                   <th className="text-right">Actions</th>
@@ -691,12 +691,17 @@ export const ProductsView: React.FC = () => {
                         >
                           {prod.title}
                         </button>
+                        {(prod.material || prod.dimensions) && (
+                          <span className="lg:hidden block text-[10px] font-mono text-[var(--color-text-muted)] mt-0.5">
+                            {[prod.material, prod.dimensions].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
                       </td>
                       <td className="text-[var(--color-text-secondary)]">{prod.category}</td>
-                      <td className="text-[var(--color-text-muted)] text-[11px] font-mono">
+                      <td className="text-[var(--color-text-muted)] text-[11px] font-mono hidden lg:table-cell">
                         {[prod.material, prod.dimensions].filter(Boolean).join(' · ') || '—'}
                       </td>
-                      <td className="text-right tabular-nums text-[var(--color-text-secondary)]">
+                      <td className="text-right tabular-nums text-[var(--color-text-secondary)] hidden lg:table-cell">
                         {formatMAD(prod.sellingPriceHT)}
                       </td>
                       <td className="text-right tabular-nums font-semibold text-[var(--color-text)]">

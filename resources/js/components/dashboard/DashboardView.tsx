@@ -25,7 +25,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 
-type PeriodPreset = 'all' | 'yesterday' | 'last_month' | 'custom';
+type PeriodPreset = 'all' | 'today' | 'yesterday' | 'last_month' | 'custom';
 
 function startOfDay(date: Date): Date {
   const d = new Date(date);
@@ -51,6 +51,10 @@ function resolvePeriodRange(
   customTo: string
 ): { from: Date | null; to: Date | null } {
   const now = new Date();
+
+  if (preset === 'today') {
+    return { from: startOfDay(now), to: endOfDay(now) };
+  }
 
   if (preset === 'yesterday') {
     const day = new Date(now);
@@ -188,7 +192,9 @@ export const DashboardView: React.FC = () => {
     .slice(0, 5);
 
   const periodLabel =
-    period === 'yesterday'
+    period === 'today'
+      ? "Aujourd'hui"
+      : period === 'yesterday'
       ? 'Hier'
       : period === 'last_month'
         ? 'Mois dernier'
@@ -226,6 +232,7 @@ export const DashboardView: React.FC = () => {
               {(
                 [
                   { id: 'all', label: 'Tout' },
+                  { id: 'today', label: "Aujourd'hui" },
                   { id: 'yesterday', label: 'Hier' },
                   { id: 'last_month', label: 'Mois dernier' },
                   { id: 'custom', label: 'Calendrier' },

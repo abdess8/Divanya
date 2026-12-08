@@ -321,14 +321,14 @@ export const CustomersView: React.FC = () => {
       ) : (
         <div className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-[var(--radius-lg)] overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="app-table min-w-[720px]">
+            <table className="app-table min-w-[600px] lg:min-w-[720px]">
               <thead>
                 <tr>
                   <th>Client</th>
                   <th>Type</th>
                   <th>Contact</th>
-                  <th>Ville</th>
-                  <th>Créé le</th>
+                  <th className="hidden lg:table-cell">Ville</th>
+                  <th className="hidden lg:table-cell">Créé le</th>
                   <th className="text-right">Actions</th>
                 </tr>
               </thead>
@@ -349,6 +349,11 @@ export const CustomersView: React.FC = () => {
                             <div className="text-[10px] text-[var(--color-text-muted)] truncate">
                               {cust.companyName}
                             </div>
+                            {cust.city && (
+                              <div className="lg:hidden text-[10px] text-[var(--color-text-muted)] truncate">
+                                {cust.city}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -361,8 +366,8 @@ export const CustomersView: React.FC = () => {
                           {cust.email?.trim() && cust.email !== 'client@divanya.ma' ? cust.email : '-'}
                         </div>
                       </td>
-                      <td className="text-[var(--color-text-secondary)]">{cust.city || '—'}</td>
-                      <td className="text-[var(--color-text-muted)] tabular-nums">
+                      <td className="text-[var(--color-text-secondary)] hidden lg:table-cell">{cust.city || '—'}</td>
+                      <td className="text-[var(--color-text-muted)] tabular-nums hidden lg:table-cell">
                         {formatDateShort(cust.createdAt)}
                       </td>
                       <td className="text-right relative">

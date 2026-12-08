@@ -272,7 +272,7 @@ export const QuotationsListView: React.FC = () => {
     <div className="p-5 sm:p-8 max-w-7xl mx-auto space-y-5">
       <PageHeader
         title="Devis"
-        description="Liste desDevis"
+        description="Liste des devis"
         actions={
           isDirectrice ? (
             <AppButton leftIcon={<Plus className="w-3.5 h-3.5" />} onClick={() => openBuilder()}>
@@ -312,8 +312,8 @@ export const QuotationsListView: React.FC = () => {
         />
       </div>
 
-      <div className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] p-3.5 sm:p-4 rounded-[var(--radius-lg)] flex flex-col md:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-3 w-full md:w-auto flex-1 max-w-xl">
+      <div className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] p-3.5 sm:p-4 rounded-[var(--radius-lg)] flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 w-full xl:w-auto flex-1 xl:max-w-xl">
           <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 text-[var(--color-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -354,7 +354,7 @@ export const QuotationsListView: React.FC = () => {
         </div>
 
         {/* Status filters */}
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap w-full xl:w-auto pb-1 sm:pb-0 scrollbar-none">
           {['Tous', 'Brouillon', 'Envoyé', 'Négociation', 'Accepté', 'Refusé'].map(st => (
             <button
               key={st}
@@ -378,12 +378,14 @@ export const QuotationsListView: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#FAF8F3] dark:bg-zinc-800/40 border-b border-[#E8E5DE] dark:border-zinc-800 text-[11px] font-semibold text-[#7A7A7A]">
-                  <th className="py-3 px-5">N° Devis & Date</th>
-                  <th className="py-3 px-5">Client / Projet</th>
-                  <th className="py-3 px-5 text-right">Montant TTC</th>
-                  <th className="py-3 px-5">Validité</th>
-                  <th className="py-3 px-5 text-center">Statut</th>
-                  <th className="py-3 px-5 text-right">Actions</th>
+                  <th className="py-3 px-3 xl:px-5">N° Devis & Date</th>
+                  <th className="py-3 px-3 xl:px-5">Client / Projet</th>
+                  <th className="py-3 px-3 xl:px-5 text-right">
+                    Montant TTC<span className="lg:hidden"> / Statut</span>
+                  </th>
+                  <th className="py-3 px-3 xl:px-5 hidden xl:table-cell">Validité</th>
+                  <th className="py-3 px-3 xl:px-5 text-center hidden lg:table-cell">Statut</th>
+                  <th className="py-3 px-3 xl:px-5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8E5DE] dark:divide-zinc-800 text-xs">
@@ -404,17 +406,25 @@ export const QuotationsListView: React.FC = () => {
                         className="hover:bg-[#FAF8F3]/60 dark:hover:bg-zinc-800/40 transition-colors cursor-pointer group"
                       >
                         {/* 1. N° DEVIS + DATE */}
-                        <td className="py-3.5 px-5 align-middle whitespace-nowrap">
+                        <td className="py-3.5 px-3 xl:px-5 align-middle whitespace-nowrap">
                           <div className="font-mono font-bold text-[#171717] dark:text-white group-hover:text-[#D99A00] transition-colors">
                             {quote.quotationNumber}
                           </div>
                           <div className="text-[11px] text-[#7A7A7A] mt-0.5">
                             {quote.date || formatDateFR(quote.createdAt)}
                           </div>
+                          {/* Validité affichée ici sur tablette (colonne dédiée à partir de xl) */}
+                          <div
+                            className={`xl:hidden text-[10px] font-mono mt-0.5 ${validity.isExpired ? 'text-rose-500' : validity.daysLeft <= 7 ? 'text-amber-600' : 'text-[#7A7A7A]'}`}
+                          >
+                            {validity.isExpired
+                              ? `Expiré J+${Math.abs(validity.daysLeft)}`
+                              : `Valide J-${validity.daysLeft}`}
+                          </div>
                         </td>
 
                         {/* 2. CLIENT / PROJET */}
-                        <td className="py-3.5 px-5 align-middle max-w-xs">
+                        <td className="py-3.5 px-3 xl:px-5 align-middle max-w-[200px] lg:max-w-xs">
                           <div className="font-semibold text-[#171717] dark:text-white truncate">
                             {quote.customer?.companyName || 'Client Prestige'}
                           </div>
@@ -424,14 +434,22 @@ export const QuotationsListView: React.FC = () => {
                         </td>
 
                         {/* 3. MONTANT TTC */}
-                        <td className="py-3.5 px-5 align-middle text-right whitespace-nowrap">
+                        <td className="py-3.5 px-3 xl:px-5 align-middle text-right whitespace-nowrap">
                           <span className="font-bold text-[#171717] dark:text-white group-hover:text-[#D99A00] transition-colors">
                             {formatMAD(quote.totalTTC)}
                           </span>
+                          {/* Statut sous le montant en mode portrait (colonne dédiée à partir de lg) */}
+                          <div className="lg:hidden mt-1 flex justify-end" onClick={e => e.stopPropagation()}>
+                            <QuotationStatusBadge
+                              status={quote.status}
+                              canEdit={isDirectrice}
+                              onChangeStatus={st => handleStatusChange(quote.id, st)}
+                            />
+                          </div>
                         </td>
 
                         {/* 5. VALIDITÉ */}
-                        <td className="py-3.5 px-5 align-middle whitespace-nowrap">
+                        <td className="py-3.5 px-3 xl:px-5 align-middle whitespace-nowrap hidden xl:table-cell">
                           <div className="flex flex-row items-center gap-2">
                             <span className={`text-xs font-semibold ${validity.isExpired ? 'text-rose-600' : 'text-[#171717] dark:text-white'}`}>
                               {validity.formatted}
@@ -444,7 +462,7 @@ export const QuotationsListView: React.FC = () => {
 
                         {/* 6. STATUT */}
                         <td
-                          className="py-3.5 px-5 align-middle text-center"
+                          className="py-3.5 px-3 xl:px-5 align-middle text-center hidden lg:table-cell"
                           onClick={e => e.stopPropagation()}
                         >
                           <QuotationStatusBadge
@@ -456,10 +474,11 @@ export const QuotationsListView: React.FC = () => {
 
                         {/* 7. ACTIONS */}
                         <td
-                          className="py-3.5 px-5 align-middle text-right"
+                          className="py-3.5 px-3 xl:px-5 align-middle text-right"
                           onClick={e => e.stopPropagation()}
                         >
-                          <div className="flex items-center justify-end gap-1">
+                          {/* Sur tablette : boutons sur 2 lignes de 3 pour que tout reste visible */}
+                          <div className="flex flex-wrap items-center justify-end gap-1 ml-auto max-w-[96px] xl:max-w-none xl:flex-nowrap">
                             <button
                               onClick={() => openQuotationPdfPreview(quote)}
                               className={actionBtnClass}

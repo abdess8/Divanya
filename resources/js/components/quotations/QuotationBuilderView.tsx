@@ -411,10 +411,10 @@ export const QuotationBuilderView: React.FC = () => {
   const categories = ['Tous', 'Salon', 'Salle à manger', 'Chambre & Suite', 'Luminaires & Déco', 'Bureau & Prestige'];
 
   const stepsList = [
-    { number: 1, label: '01 — CLIENT' },
-    { number: 2, label: '02 — ARTICLES' },
-    { number: 3, label: '03 — LIVRAISON & CONDITIONS' },
-    { number: 4, label: '04 — APERÇU' },
+    { number: 1, label: '01 — CLIENT', shortLabel: 'Client' },
+    { number: 2, label: '02 — ARTICLES', shortLabel: 'Articles' },
+    { number: 3, label: '03 — LIVRAISON & CONDITIONS', shortLabel: 'Livraison' },
+    { number: 4, label: '04 — APERÇU', shortLabel: 'Aperçu' },
   ];
 
   return (
@@ -565,7 +565,7 @@ export const QuotationBuilderView: React.FC = () => {
       </div>
 
       {/* Stepper Navigation Bar: 01 Client → 02 Articles → 03 Livraison & Conditions → 04 Aperçu */}
-      <div className="no-print bg-[#070707] border-b border-zinc-800 px-6 sm:px-10 py-3 shrink-0">
+      <div className="no-print bg-[#070707] border-b border-zinc-800 px-4 lg:px-10 py-3 shrink-0">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 overflow-x-auto scrollbar-none">
           {stepsList.map((st, idx) => {
             const isCurrent = currentStep === st.number;
@@ -575,7 +575,7 @@ export const QuotationBuilderView: React.FC = () => {
               <React.Fragment key={st.number}>
                 <button
                   onClick={() => setCurrentStep(st.number)}
-                  className={`flex items-center gap-2.5 px-3 py-1.5 rounded-none text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center gap-2 lg:gap-2.5 px-2 lg:px-3 py-1.5 rounded-none text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     isCurrent
                       ? 'text-[#C9A227] border-b-2 border-[#C9A227]'
                       : isCompleted
@@ -594,7 +594,8 @@ export const QuotationBuilderView: React.FC = () => {
                   >
                     {isCompleted ? <Check className="w-3 h-3" /> : st.number}
                   </span>
-                  <span>{st.label}</span>
+                  <span className="hidden lg:inline">{st.label}</span>
+                  <span className="lg:hidden">{st.shortLabel}</span>
                 </button>
 
                 {idx < stepsList.length - 1 && (

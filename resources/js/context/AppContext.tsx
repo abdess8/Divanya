@@ -566,8 +566,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         for (const q of incoming) {
           map.set(q.id, { ...(map.get(q.id) || {}), ...q });
         }
+        // Même ordre que le chargement initial (latest() = date de création décroissante) :
+        // le dernier devis créé reste en haut, même si un ancien devis vient d'être modifié.
         return Array.from(map.values()).sort((a, b) =>
-          String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')),
+          String(b.createdAt || '').localeCompare(String(a.createdAt || '')),
         );
       });
       setActiveQuotationForPreview(prev => {

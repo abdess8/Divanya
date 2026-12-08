@@ -31,26 +31,29 @@ export const AuditLogsView: React.FC = () => {
           <table className="w-full text-left border-collapse text-xs">
             <thead className="bg-[#FAF8F3] dark:bg-zinc-800/60 text-[10px] uppercase text-[#7A7A7A] font-semibold tracking-wider border-b border-[#E8E5DE] dark:border-zinc-800">
               <tr>
-                <th className="py-3.5 px-5">HORODATAGE</th>
-                <th className="py-3.5 px-5">ACTION</th>
-                <th className="py-3.5 px-5">OPÉRATEUR / RÔLE</th>
-                <th className="py-3.5 px-5">MODULE</th>
-                <th className="py-3.5 px-5">DÉTAILS</th>
+                <th className="py-3.5 px-3 xl:px-5">HORODATAGE</th>
+                <th className="py-3.5 px-3 xl:px-5">ACTION</th>
+                <th className="py-3.5 px-3 xl:px-5">OPÉRATEUR / RÔLE</th>
+                <th className="py-3.5 px-3 xl:px-5 hidden lg:table-cell">MODULE</th>
+                <th className="py-3.5 px-3 xl:px-5">DÉTAILS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8E5DE] dark:divide-zinc-800">
               {auditLogs.map(log => (
                 <tr key={log.id} className="hover:bg-[#FAF8F3]/60 dark:hover:bg-zinc-800/40 transition-colors">
-                  <td className="py-3.5 px-5 text-[#7A7A7A] font-mono text-xs whitespace-nowrap">
+                  <td className="py-3.5 px-3 xl:px-5 text-[#7A7A7A] font-mono text-xs whitespace-nowrap">
                     {new Date(log.timestamp).toLocaleString('fr-FR')}
                   </td>
-                  <td className="py-3.5 px-5">
+                  <td className="py-3.5 px-3 xl:px-5">
                     <span className="font-bold text-[#171717] dark:text-white">
                       {log.action}
                     </span>
+                    <span className="lg:hidden block text-[10px] uppercase font-semibold text-[#7A7A7A] mt-0.5">
+                      {log.entity}
+                    </span>
                   </td>
-                  <td className="py-3.5 px-5">
-                    <div className="flex items-center gap-1.5">
+                  <td className="py-3.5 px-3 xl:px-5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-[6px] border ${
                           log.userRole === 'superadmin'
@@ -63,10 +66,10 @@ export const AuditLogsView: React.FC = () => {
                       <span className="text-xs text-[#7A7A7A]">({log.userName})</span>
                     </div>
                   </td>
-                  <td className="py-3.5 px-5 text-[#7A7A7A] uppercase text-[10px] font-semibold">
+                  <td className="py-3.5 px-3 xl:px-5 text-[#7A7A7A] uppercase text-[10px] font-semibold hidden lg:table-cell">
                     {log.entity}
                   </td>
-                  <td className="py-3.5 px-5 text-[#171717] dark:text-zinc-300 max-w-xs truncate text-xs">
+                  <td className="py-3.5 px-3 xl:px-5 text-[#171717] dark:text-zinc-300 max-w-[180px] lg:max-w-xs truncate text-xs">
                     {log.entityLabel || log.entityId || '-'}
                   </td>
                 </tr>
