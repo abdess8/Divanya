@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Customer;
 use App\Models\Opportunity;
 use App\Models\Quotation;
+use App\Services\GoogleSheetSync;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +18,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Quotation::saved(fn (Quotation $q) => GoogleSheetSync::schedule((string) $q->id));
+
         Route::bind('opportunity', function (string $value) {
             $user = request()->user();
             if (! $user) {

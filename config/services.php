@@ -18,6 +18,11 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'gsheet' => [
+        'url' => env('GSHEET_URL', ''),
+        'token' => env('GSHEET_TOKEN', ''),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],
