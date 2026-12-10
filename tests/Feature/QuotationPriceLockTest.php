@@ -86,4 +86,55 @@ class QuotationPriceLockTest extends TestCase
             'vatRate' => 0.2,
         ])->assertCreated()->assertJsonPath('items.0.unitPriceTTC', 4321);
     }
+
+    public function test_commercial_remise_is_capped_at_20_percent(): void
+    {
+        $sales = User::query()->findOrFail('usr-2');
+
+        $this->actingAs($sales)->postJson('/api/quotations', [
+            'customerId' => 'cust-1',
+            'items' => [$this->line(['unitPriceTTC' => 1, 'discountPercent' => 25])],
+            'deliveryIncluded' => true,
+            'vatRate' => 0.2,
+        ])->assertStatus(422)->assertJsonValidationErrors('items.0.discountPercent');
+
+        $this->actingAs($sales)->postJson('/api/quotations', [
+            'customerId' => 'cust-1',
+            'items' => [$this->line(['unitPriceTTC' => 1, 'discountPercent' => 20])],
+            'deliveryIncluded' => true,
+            'vatRate' => 0.2,
+        ])->assertCreated()->assertJsonPath('items.0.discountPercent', 20);
+    }
+
+    public function test_old_line_above_20_percent_keeps_its_remise(): void
+    {
+        $admin = User::query()->findOrFail('usr-1');
+        $sales = User::query()->findOrFail('usr-2');
+        $id = $this->actingAs($admin)->postJson('/api/quotations', [
+            'customerId' => 'cust-1', 'commercialId' => 'usr-2',
+            'items' => [$this->line(['unitPriceTTC' => 1000, 'discountPercent' => 27])],
+            'deliveryIncluded' => true, 'vatRate' => 0.2,
+        ])->assertCreated()->json('id');
+
+        $res = $this->actingAs($sales)->putJson('/api/quotations/'.$id, [
+            'items' => [$this->line(['unitPriceTTC' => 1000, 'discountPercent' => 27, 'quantity' => 2])],
+        ])->assertOk();
+        $this->assertEquals(27, $res->json('items.0.discountPercent'));
+
+        $this->actingAs($sales)->putJson('/api/quotations/'.$id, [
+            'items' => [$this->line(['unitPriceTTC' => 1000, 'discountPercent' => 30])],
+        ])->assertStatus(422);
+    }
+
+    public function test_admin_remise_is_not_capped(): void
+    {
+        $admin = User::query()->findOrFail('usr-1');
+
+        $this->actingAs($admin)->postJson('/api/quotations', [
+            'customerId' => 'cust-1',
+            'items' => [$this->line(['unitPriceTTC' => 1000, 'discountPercent' => 40])],
+            'deliveryIncluded' => true,
+            'vatRate' => 0.2,
+        ])->assertCreated()->assertJsonPath('items.0.discountPercent', 40);
+    }
 }

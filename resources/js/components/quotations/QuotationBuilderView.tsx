@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { usePermissions } from '../../hooks/usePermissions';
+
+/** Remise maximum (%, sur le TTC) pour les commerciaux — même valeur que côté serveur. */
+const COMMERCIAL_MAX_DISCOUNT = 20;
 import { Product, Customer, QuotationItem, Quotation, QuotationVisualMode } from '../../types';
 import { formatMAD, formatDateFR } from '../../lib/formatters';
 import {
@@ -1036,15 +1039,24 @@ export const QuotationBuilderView: React.FC = () => {
                         {/* Remise % */}
                         <div>
                           <label className="block text-[9px] uppercase font-mono text-zinc-500">
-                            Remise %
+                            Remise %{!canEditCatalogPrice && <span className="normal-case text-zinc-600"> (max {COMMERCIAL_MAX_DISCOUNT})</span>}
                           </label>
                           <input
                             type="number"
                             min={0}
-                            max={100}
+                            max={canEditCatalogPrice ? 100 : Math.max(COMMERCIAL_MAX_DISCOUNT, item.discountPercent ?? 0)}
                             step={1}
                             value={item.discountPercent ?? 0}
-                            onChange={e => handleUpdateItem(idx, { discountPercent: Number(e.target.value) })}
+                            title={canEditCatalogPrice ? undefined : `Remise maximum ${COMMERCIAL_MAX_DISCOUNT} %`}
+                            onChange={e => {
+                              const wanted = Number(e.target.value);
+                              const current = item.discountPercent ?? 0;
+                              // Commerciaux : remise plafonnée à 20 % (une remise plus forte déjà enregistrée peut seulement baisser).
+                              const capped = !canEditCatalogPrice && wanted > COMMERCIAL_MAX_DISCOUNT && wanted > current
+                                ? Math.max(COMMERCIAL_MAX_DISCOUNT, current)
+                                : wanted;
+                              handleUpdateItem(idx, { discountPercent: capped });
+                            }}
                             className="w-full bg-[#050505] border border-zinc-800 px-2 py-1 text-xs text-white font-mono text-right focus:border-[#C9A227] outline-none mt-0.5"
                           />
                         </div>

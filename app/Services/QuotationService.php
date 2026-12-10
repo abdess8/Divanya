@@ -205,15 +205,17 @@ class QuotationService
         ];
     }
 
+    /** Remise maximum (%, sur le TTC) qu'un commercial peut accorder sur une ligne. */
+    public const COMMERCIAL_MAX_DISCOUNT = 20;
+
     /**
-     * @param  array<int, array<string, mixed>>  $items
-     * @param  array<int, array<string, float|int>>  $calculatedItems
-     */
-    /**
-     * Les commerciaux ne changent pas le prix d'un article du catalogue : seule la remise % (sur le TTC)
-     * reste libre. Le prix revient au prix catalogue TTC, ou au prix déjà enregistré dans ce devis
-     * (un ancien devis garde ses prix). Les lignes sur-mesure (sans produit) restent modifiables.
-     * Ceux qui peuvent modifier le catalogue (products.update) gardent la main sur les prix.
+     * Règles commerciaux (sans products.update) :
+     *  - le prix d'un article du catalogue n'est pas modifiable : il revient au prix catalogue TTC,
+     *    ou au prix déjà enregistré dans ce devis (un ancien devis garde ses prix) ;
+     *  - la remise % par ligne (sur le TTC) est limitée à 20 %, sauf si la ligne avait déjà
+     *    une remise plus forte dans ce devis (on ne casse pas les anciens devis).
+     * Les lignes sur-mesure (sans produit) gardent un prix libre. La directrice et les admins
+     * (products.update) gardent la main sur tout.
      *
      * @param  array<int, array<string, mixed>>  $items
      * @return array<int, array<string, mixed>>
@@ -224,22 +226,29 @@ class QuotationService
             return $items;
         }
 
-        $ids = array_values(array_filter(array_map(fn ($i) => $i['productId'] ?? null, $items)));
-        if ($ids === []) {
-            return $items;
-        }
-        $products = Product::query()->whereIn('id', $ids)->get()->keyBy('id');
-        $previous = $existing
-            ? $existing->items()->whereNotNull('product_id')->pluck('unit_price_ttc', 'product_id')
-            : collect();
+        $old = $existing ? $existing->items()->get() : collect();
+        $oldPrice = $old->whereNotNull('product_id')->pluck('unit_price_ttc', 'product_id');
+        $oldDiscount = $old->mapWithKeys(fn ($i) => [($i->product_id ?: 'ref:'.$i->reference) => (float) $i->discount_percent]);
 
+        $ids = array_values(array_filter(array_map(fn ($i) => $i['productId'] ?? null, $items)));
+        $products = $ids === [] ? collect() : Product::query()->whereIn('id', $ids)->get()->keyBy('id');
+
+        $errors = [];
         foreach ($items as $index => $item) {
             $productId = $item['productId'] ?? null;
+            $key = $productId ?: 'ref:'.($item['reference'] ?? '');
+
+            $discount = (float) ($item['discountPercent'] ?? 0);
+            $allowed = max(self::COMMERCIAL_MAX_DISCOUNT, (float) ($oldDiscount[$key] ?? 0));
+            if ($discount > $allowed + 0.0001) {
+                $errors["items.{$index}.discountPercent"] = 'Remise maximum '.self::COMMERCIAL_MAX_DISCOUNT.' % pour les commerciaux.';
+            }
+
             if (! $productId) {
                 continue;
             }
-            if ($previous->has($productId)) {
-                $price = (float) $previous->get($productId);
+            if ($oldPrice->has($productId)) {
+                $price = (float) $oldPrice->get($productId);
             } elseif ($products->has($productId)) {
                 $p = $products->get($productId);
                 $price = (float) $p->selling_price_ttc > 0
@@ -252,9 +261,17 @@ class QuotationService
             unset($items[$index]['unitPriceHT'], $items[$index]['finalPriceTTC']);
         }
 
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
         return $items;
     }
 
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array<int, array<string, float|int>>  $calculatedItems
+     */
     private function replaceItems(Quotation $quotation, array $items, array $calculatedItems): void
     {
         $quotation->items()->delete();
