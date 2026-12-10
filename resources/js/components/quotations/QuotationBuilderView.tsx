@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { usePermissions } from '../../hooks/usePermissions';
 import { Product, Customer, QuotationItem, Quotation, QuotationVisualMode } from '../../types';
 import { formatMAD, formatDateFR } from '../../lib/formatters';
 import {
@@ -60,6 +61,8 @@ export const QuotationBuilderView: React.FC = () => {
     prepareBuilder,
     shareQuotationWhatsApp,
   } = useApp();
+  // Les commerciaux ne modifient pas le prix d'un article du catalogue (seule la remise % reste libre).
+  const canEditCatalogPrice = usePermissions().hasPermission('products.update');
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = location.state as { restoreStep?: number } | null;
@@ -1023,8 +1026,10 @@ export const QuotationBuilderView: React.FC = () => {
                             min={0}
                             step={50}
                             value={item.unitPriceTTC}
+                            disabled={Boolean(item.productId) && !canEditCatalogPrice}
+                            title={item.productId && !canEditCatalogPrice ? 'Prix du catalogue — non modifiable' : undefined}
                             onChange={e => handleUpdateItem(idx, { unitPriceTTC: Number(e.target.value) })}
-                            className="w-full bg-[#050505] border border-zinc-800 px-2 py-1 text-xs text-white font-mono text-right focus:border-[#C9A227] outline-none mt-0.5"
+                            className="w-full bg-[#050505] border border-zinc-800 px-2 py-1 text-xs text-white font-mono text-right focus:border-[#C9A227] outline-none mt-0.5 disabled:opacity-60 disabled:cursor-not-allowed"
                           />
                         </div>
 

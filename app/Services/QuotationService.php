@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CompanySetting;
+use App\Models\Product;
 use App\Models\Quotation;
 use App\Models\User;
 use App\Support\QuotationStatus;
@@ -16,6 +17,7 @@ class QuotationService
     {
         return DB::transaction(function () use ($input, $actor): Quotation {
             $settings = CompanySetting::singleton();
+            $input['items'] = $this->lockCatalogPrices($input['items'], $actor);
             $totals = $this->computeTotals($input, $settings);
             $quotation = Quotation::query()->create(array_merge(
                 $this->quotationValues(
@@ -76,6 +78,9 @@ class QuotationService
                 'items' => $items,
             ];
             $merged = array_replace($merged, $input);
+            if (array_key_exists('items', $input)) {
+                $items = $merged['items'] = $this->lockCatalogPrices($input['items'], $actor, $quotation);
+            }
             $totals = $this->computeTotals($merged, $settings);
             $quotation->update($this->quotationValues(
                 $merged,
@@ -204,6 +209,52 @@ class QuotationService
      * @param  array<int, array<string, mixed>>  $items
      * @param  array<int, array<string, float|int>>  $calculatedItems
      */
+    /**
+     * Les commerciaux ne changent pas le prix d'un article du catalogue : seule la remise % (sur le TTC)
+     * reste libre. Le prix revient au prix catalogue TTC, ou au prix déjà enregistré dans ce devis
+     * (un ancien devis garde ses prix). Les lignes sur-mesure (sans produit) restent modifiables.
+     * Ceux qui peuvent modifier le catalogue (products.update) gardent la main sur les prix.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function lockCatalogPrices(array $items, User $actor, ?Quotation $existing = null): array
+    {
+        if ($actor->hasPermission('products.update')) {
+            return $items;
+        }
+
+        $ids = array_values(array_filter(array_map(fn ($i) => $i['productId'] ?? null, $items)));
+        if ($ids === []) {
+            return $items;
+        }
+        $products = Product::query()->whereIn('id', $ids)->get()->keyBy('id');
+        $previous = $existing
+            ? $existing->items()->whereNotNull('product_id')->pluck('unit_price_ttc', 'product_id')
+            : collect();
+
+        foreach ($items as $index => $item) {
+            $productId = $item['productId'] ?? null;
+            if (! $productId) {
+                continue;
+            }
+            if ($previous->has($productId)) {
+                $price = (float) $previous->get($productId);
+            } elseif ($products->has($productId)) {
+                $p = $products->get($productId);
+                $price = (float) $p->selling_price_ttc > 0
+                    ? (float) $p->selling_price_ttc
+                    : (float) $p->selling_price_ht * (1 + (float) ($p->vat ?? 0.2));
+            } else {
+                continue;
+            }
+            $items[$index]['unitPriceTTC'] = QuotationPricing::roundMoney($price);
+            unset($items[$index]['unitPriceHT'], $items[$index]['finalPriceTTC']);
+        }
+
+        return $items;
+    }
+
     private function replaceItems(Quotation $quotation, array $items, array $calculatedItems): void
     {
         $quotation->items()->delete();
