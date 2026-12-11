@@ -83,14 +83,15 @@
     width: 100%;
   }
 
-  @media (max-width: 860px) {
+  /* Téléphone : le devis est réduit à la largeur de l'écran (voir PublicQuotationView). Impression : taille réelle. */
+  @media print {
     .public-quote-document {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
+      height: auto !important;
+      overflow: visible !important;
     }
 
-    .public-quote-document #quotation-luxury-container {
-      transform-origin: top center;
+    .public-quote-fit {
+      transform: none !important;
     }
   }
 
