@@ -367,6 +367,11 @@ export interface CompanySettings {
   if_num: string;
   rc: string;
   patente: string;
+  /** Coordonnées bancaires affichées dans « Conditions de règlement » du devis */
+  bankName?: string;
+  bankRib?: string;
+  bankIban?: string;
+  bankSwift?: string;
   legalName?: string;
   country?: string;
   currency?: string;

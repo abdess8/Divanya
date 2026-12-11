@@ -418,6 +418,8 @@ table.items tbody tr:last-child td { border-bottom: none; }
   list-style: none;
 }
 .pay-star { color: #C9A44A; padding-right: 3px; }
+.pay-bank { padding-left: 11px; font-weight: normal; }
+.pay-bank.small { font-size: 8px; }
 
 .merci { margin-top: 8px; padding-left: 2px; }
 .merci-script {
@@ -889,6 +891,14 @@ table.items tbody tr:last-child td { border-bottom: none; }
               <li><span class="pay-star">✦</span><strong>Acompte à la commande : {{ $deposit }}%</strong></li>
               <li><span class="pay-star">✦</span><strong>Solde avant la livraison.</strong></li>
               <li><span class="pay-star">✦</span><strong>Délais de livraison : {{ $quotation->delivery_delay ?: 'Selon disponibilité' }}</strong></li>
+              @if (filled($settings->bank_rib))
+                <li><span class="pay-star">✦</span><strong>Virement bancaire{{ filled($settings->bank_name) ? ' — '.$settings->bank_name : '' }}</strong><br>
+                  <span class="pay-bank">RIB : {{ $settings->bank_rib }}</span>
+                  @if (filled($settings->bank_iban) || filled($settings->bank_swift))
+                    <br><span class="pay-bank small">{{ filled($settings->bank_iban) ? 'IBAN : '.$settings->bank_iban : '' }}{{ filled($settings->bank_iban) && filled($settings->bank_swift) ? ' · ' : '' }}{{ filled($settings->bank_swift) ? 'SWIFT : '.$settings->bank_swift : '' }}</span>
+                  @endif
+                </li>
+              @endif
             </ul>
           </div>
           <div class="merci">

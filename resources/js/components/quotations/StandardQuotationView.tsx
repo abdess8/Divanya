@@ -510,14 +510,21 @@ export const StandardQuotationView: React.FC<StandardQuotationViewProps> = ({
               <p className="text-[10.5px] leading-relaxed text-slate-600">
                 Règlement par virement bancaire, chèque certifié ou carte bancaire au showroom.
               </p>
-              <div className="p-2 bg-white border border-slate-200 rounded-[4px] text-[10px] space-y-0.5">
-                <span className="text-slate-500 block font-semibold text-[9px] uppercase tracking-wider">
-                  RIB BANCAIRE SHOWROOM CASABLANCA :
-                </span>
-                <span className="font-mono font-bold text-slate-900 tracking-wide">
-                  011 780 0000 123456789012 34 (BMCE Bank of Africa)
-                </span>
-              </div>
+              {companySettings.bankRib && (
+                <div className="p-2 bg-white border border-slate-200 rounded-[4px] text-[10px] space-y-0.5">
+                  <span className="text-slate-500 block font-semibold text-[9px] uppercase tracking-wider">
+                    RIB{companySettings.bankName ? ` — ${companySettings.bankName}` : ''} :
+                  </span>
+                  <span className="font-mono font-bold text-slate-900 tracking-wide block">{companySettings.bankRib}</span>
+                  {(companySettings.bankIban || companySettings.bankSwift) && (
+                    <span className="font-mono text-slate-700 block text-[9px]">
+                      {companySettings.bankIban ? `IBAN : ${companySettings.bankIban}` : ''}
+                      {companySettings.bankIban && companySettings.bankSwift ? ' · ' : ''}
+                      {companySettings.bankSwift ? `SWIFT : ${companySettings.bankSwift}` : ''}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Right: Totals Breakdown Box */}

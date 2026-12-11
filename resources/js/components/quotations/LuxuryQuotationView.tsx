@@ -509,6 +509,22 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
                     <span className="text-[#C9A44A]">✦</span>
                     <span><strong>Délais de livraison : Selon disponibilité</strong></span>
                   </li>
+                  {companySettings.bankRib && (
+                    <li className="flex items-start gap-1.5 pt-0.5">
+                      <span className="text-[#C9A44A]">✦</span>
+                      <span>
+                        <strong>Virement bancaire{companySettings.bankName ? ` — ${companySettings.bankName}` : ''}</strong>
+                        <span className="block tabular-nums">RIB : {companySettings.bankRib}</span>
+                        {(companySettings.bankIban || companySettings.bankSwift) && (
+                          <span className="block tabular-nums text-[8.5px]">
+                            {companySettings.bankIban ? `IBAN : ${companySettings.bankIban}` : ''}
+                            {companySettings.bankIban && companySettings.bankSwift ? ' · ' : ''}
+                            {companySettings.bankSwift ? `SWIFT : ${companySettings.bankSwift}` : ''}
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  )}
                 </ul>
               </div>
 

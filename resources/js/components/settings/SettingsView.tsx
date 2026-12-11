@@ -475,6 +475,69 @@ export const SettingsView: React.FC = () => {
           </div>
         </div>
 
+        {/* Coordonnées bancaires (affichées sur le devis, dans « Conditions de règlement ») */}
+        <div className="bg-white dark:bg-[#111827] border border-[#E8E5DE] dark:border-zinc-800 rounded-[16px] p-6 space-y-4 shadow-xs">
+          <h3 className="text-xs font-bold text-[#D99A00] uppercase tracking-wider">
+            Coordonnées bancaires (RIB affiché sur le devis)
+          </h3>
+          <p className="text-xs text-[#6B6B6B] dark:text-zinc-400">
+            Laissez vide pour ne rien afficher. Vérifiez chaque chiffre avec l’attestation de RIB de la banque.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#171717] dark:text-zinc-300 mb-1">
+                Banque
+              </label>
+              <input
+                type="text"
+                value={form.bankName || ''}
+                placeholder="Bank of Africa"
+                onChange={e => handleChange('bankName', e.target.value)}
+                className="w-full bg-[#FAF8F3] dark:bg-zinc-800/70 border border-[#E8E5DE] dark:border-zinc-700 rounded-[11px] px-3 py-2 text-[#171717] dark:text-white font-mono outline-none focus:border-[#D99A00]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#171717] dark:text-zinc-300 mb-1">
+                RIB
+              </label>
+              <input
+                type="text"
+                value={form.bankRib || ''}
+                placeholder="24 chiffres"
+                onChange={e => handleChange('bankRib', e.target.value)}
+                className="w-full bg-[#FAF8F3] dark:bg-zinc-800/70 border border-[#E8E5DE] dark:border-zinc-700 rounded-[11px] px-3 py-2 text-[#171717] dark:text-white font-mono outline-none focus:border-[#D99A00]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#171717] dark:text-zinc-300 mb-1">
+                IBAN
+              </label>
+              <input
+                type="text"
+                value={form.bankIban || ''}
+                placeholder="MA64 …"
+                onChange={e => handleChange('bankIban', e.target.value)}
+                className="w-full bg-[#FAF8F3] dark:bg-zinc-800/70 border border-[#E8E5DE] dark:border-zinc-700 rounded-[11px] px-3 py-2 text-[#171717] dark:text-white font-mono outline-none focus:border-[#D99A00]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#171717] dark:text-zinc-300 mb-1">
+                Code SWIFT
+              </label>
+              <input
+                type="text"
+                value={form.bankSwift || ''}
+                placeholder=""
+                onChange={e => handleChange('bankSwift', e.target.value)}
+                className="w-full bg-[#FAF8F3] dark:bg-zinc-800/70 border border-[#E8E5DE] dark:border-zinc-700 rounded-[11px] px-3 py-2 text-[#171717] dark:text-white font-mono outline-none focus:border-[#D99A00]"
+              />
+            </div>
+          </div>
+        </div>
+
         {/* 5. Texte Officiel À PROPOS DE DIVANYA */}
         <div className="bg-white dark:bg-[#111827] border border-[#E8E5DE] dark:border-zinc-800 rounded-[16px] p-6 space-y-4 shadow-xs">
           <h3 className="text-xs font-bold text-[#D99A00] uppercase tracking-wider flex items-center gap-2">

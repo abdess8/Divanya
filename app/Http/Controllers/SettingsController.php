@@ -8,6 +8,7 @@ use App\Models\CompanySetting;
 use App\Services\AuditService;
 use App\Services\SettingsImageService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Schema;
 
 class SettingsController extends Controller
 {
@@ -45,10 +46,15 @@ class SettingsController extends Controller
             'googleMapsUrl' => 'google_maps_url', 'whatsappNumber' => 'whatsapp_number',
             'whatsappNumber2' => 'whatsapp_number_2', 'defaultDepositPercentage' => 'default_deposit_percentage',
             'defaultDeliveryTerms' => 'default_delivery_terms', 'defaultPaymentTerms' => 'default_payment_terms',
+            'bankName' => 'bank_name', 'bankRib' => 'bank_rib', 'bankIban' => 'bank_iban', 'bankSwift' => 'bank_swift',
         ];
         $values = [];
         foreach ($input as $key => $value) {
             $values[$map[$key] ?? $key] = $value;
+        }
+        // Tant que la migration RIB n'a pas tourné sur le serveur, on ignore ces champs (pas d'erreur SQL).
+        if (! Schema::hasColumn('company_settings', 'bank_rib')) {
+            unset($values['bank_name'], $values['bank_rib'], $values['bank_iban'], $values['bank_swift']);
         }
         $settings = CompanySetting::singleton();
         $settings->update($values);
