@@ -31,6 +31,28 @@ export interface DashboardPayload {
   };
 }
 
+export interface StockFeedEntry {
+  q: number;
+  c: boolean;
+}
+
+export interface StockFeedPayload {
+  available: boolean;
+  at: string | null;
+  stock: Record<string, StockFeedEntry>;
+}
+
+export interface StockPriceDifference {
+  id: string;
+  reference: string;
+  title: string;
+  image: string;
+  currentTTC: number;
+  sheetPrice: number;
+  sheetPrix: number | null;
+  sheetPrixFinal: number | null;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -144,6 +166,24 @@ class ApiService {
   async getProducts(): Promise<Product[]> {
     const res = await this.request('/api/products');
     return this.parse<Product[]>(res, 'Impossible de charger les produits.');
+  }
+
+  async getStockFeed(): Promise<StockFeedPayload> {
+    const res = await this.request('/api/stock-feed');
+    return this.parse<StockFeedPayload>(res, 'Impossible de lire le fichier stock.');
+  }
+
+  async getStockPriceDifferences(): Promise<{ available: boolean; at: string | null; items: StockPriceDifference[] }> {
+    const res = await this.request('/api/stock-feed/price-differences');
+    return this.parse(res, 'Impossible de comparer les prix avec le fichier stock.');
+  }
+
+  async applyStockPrices(productIds: string[]): Promise<{ updated: number }> {
+    const res = await this.request('/api/stock-feed/apply-prices', {
+      method: 'POST',
+      body: JSON.stringify({ productIds }),
+    });
+    return this.parse(res, 'Impossible d’appliquer les prix du fichier stock.');
   }
 
   async createProduct(productData: Partial<Product>): Promise<Product> {

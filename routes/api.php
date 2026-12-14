@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BootstrapController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\OpportunityController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
@@ -12,7 +13,7 @@ use App\Http\Controllers\ProductImportController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SettingsController;
-use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\StockFeedController;
 use App\Http\Controllers\TaxRateController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +39,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'show'])->middleware('permission:dashboard.read');
 
     Route::get('/products', [ProductController::class, 'index'])->middleware('permission:products.read');
+    Route::get('/stock-feed', [StockFeedController::class, 'stock'])->middleware('permission:products.read');
+    Route::get('/stock-feed/price-differences', [StockFeedController::class, 'priceDifferences'])->middleware('permission:products.update');
+    Route::post('/stock-feed/apply-prices', [StockFeedController::class, 'applyPrices'])->middleware('permission:products.update');
     Route::get('/products/import/schema', [ProductImportController::class, 'schema'])->middleware('permission:products.import,products.create');
     Route::get('/products/import/template', [ProductImportController::class, 'template'])->middleware('permission:products.import,products.create');
     Route::post('/products/import/parse', [ProductImportController::class, 'parse'])->middleware('permission:products.import,products.create');

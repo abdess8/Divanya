@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { useStockFeed } from '../../hooks/useStockFeed';
+import { SheetStockBadge } from '../products/SheetStockBadge';
 import { usePermissions } from '../../hooks/usePermissions';
 
 /** Remise maximum (%, sur le TTC) pour les commerciaux — même valeur que côté serveur. */
@@ -66,6 +68,7 @@ export const QuotationBuilderView: React.FC = () => {
   } = useApp();
   // Les commerciaux ne modifient pas le prix d'un article du catalogue (seule la remise % reste libre).
   const canEditCatalogPrice = usePermissions().hasPermission('products.update');
+  const sheetStock = useStockFeed();
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = location.state as { restoreStep?: number } | null;
@@ -1183,8 +1186,11 @@ export const QuotationBuilderView: React.FC = () => {
                           <span className="text-[10px] text-zinc-400 block truncate">
                             {prod.dimensions || 'Standard'}
                           </span>
-                          <span className="text-[11px] font-mono text-zinc-300 font-semibold">
-                            {formatMAD(getProductSellingPriceTTC(prod, vatRate))} TTC
+                          <span className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] font-mono text-zinc-300 font-semibold">
+                              {formatMAD(getProductSellingPriceTTC(prod, vatRate))} TTC
+                            </span>
+                            <SheetStockBadge entry={sheetStock.lookup(prod.reference)} loaded={sheetStock.loaded} />
                           </span>
                         </div>
                       </div>

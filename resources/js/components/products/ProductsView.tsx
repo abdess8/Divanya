@@ -8,6 +8,9 @@ import { ProductDetailModal } from './ProductDetailModal';
 import { ProductFormModal } from './ProductFormModal';
 import { AppButton, EmptyState, PageHeader, StatusBadge, ConfirmDeleteModal } from '../ui';
 import { useConfirmDelete } from '../../hooks/useConfirmDelete';
+import { useStockFeed } from '../../hooks/useStockFeed';
+import { SheetStockBadge } from './SheetStockBadge';
+import { StockPriceDiffModal } from './StockPriceDiffModal';
 import * as XLSX from 'xlsx';
 import {
   Search,
@@ -23,6 +26,7 @@ import {
   X,
   Tags,
   Boxes,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 const STOCK_OPTIONS: StockStatus[] = ['En stock', 'Sur commande', 'Rupture'];
@@ -70,6 +74,8 @@ export const ProductsView: React.FC = () => {
   const [bulkStock, setBulkStock] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const deleteConfirm = useConfirmDelete<{ ids?: string[] }>();
+  const sheetStock = useStockFeed();
+  const [showPriceDiffs, setShowPriceDiffs] = useState(false);
 
   const effectiveSearch = (searchTerm || globalSearch || '').toLowerCase().trim();
 
@@ -330,6 +336,15 @@ export const ProductsView: React.FC = () => {
                   Importer
                 </AppButton>
               )}
+              {canUpdate && (
+                <AppButton
+                  variant="secondary"
+                  leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}
+                  onClick={() => setShowPriceDiffs(true)}
+                >
+                  Écarts fichier stock
+                </AppButton>
+              )}
               <AppButton
                 variant="secondary"
                 leftIcon={<Download className="w-3.5 h-3.5" />}
@@ -569,7 +584,7 @@ export const ProductsView: React.FC = () => {
                       {prod.reference}
                     </span>
                     <span className="absolute top-2 right-2">
-                      <StatusBadge status={prod.stockStatus} />
+                      <SheetStockBadge entry={sheetStock.lookup(prod.reference)} loaded={sheetStock.loaded} />
                     </span>
                   </button>
                 </div>
@@ -708,7 +723,7 @@ export const ProductsView: React.FC = () => {
                         {formatMAD(prod.sellingPriceTTC)}
                       </td>
                       <td className="text-center">
-                        <StatusBadge status={prod.stockStatus} />
+                        <SheetStockBadge entry={sheetStock.lookup(prod.reference)} loaded={sheetStock.loaded} />
                       </td>
                       <td className="text-right">
                         <div className="inline-flex items-center justify-end gap-0.5">
@@ -780,6 +795,16 @@ export const ProductsView: React.FC = () => {
         <ProductFormModal
           productToEdit={formProduct}
           onClose={() => setFormProduct(undefined)}
+        />
+      )}
+
+      {showPriceDiffs && (
+        <StockPriceDiffModal
+          onClose={() => setShowPriceDiffs(false)}
+          onApplied={count => {
+            showToast(`${count} prix mis à jour depuis le fichier stock`);
+            refreshAllData();
+          }}
         />
       )}
 
