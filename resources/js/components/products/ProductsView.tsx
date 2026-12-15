@@ -336,7 +336,7 @@ export const ProductsView: React.FC = () => {
                   Importer
                 </AppButton>
               )}
-              {canUpdate && (
+              {canUpdate && sheetStock.available && (
                 <AppButton
                   variant="secondary"
                   leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}
@@ -584,7 +584,11 @@ export const ProductsView: React.FC = () => {
                       {prod.reference}
                     </span>
                     <span className="absolute top-2 right-2">
-                      <SheetStockBadge entry={sheetStock.lookup(prod.reference)} loaded={sheetStock.loaded} />
+                      {sheetStock.available ? (
+                        <SheetStockBadge entry={sheetStock.lookup(prod.reference)} loaded={sheetStock.loaded} />
+                      ) : (
+                        <StatusBadge status={prod.stockStatus} />
+                      )}
                     </span>
                   </button>
                 </div>
@@ -723,7 +727,11 @@ export const ProductsView: React.FC = () => {
                         {formatMAD(prod.sellingPriceTTC)}
                       </td>
                       <td className="text-center">
+                        {sheetStock.available ? (
                         <SheetStockBadge entry={sheetStock.lookup(prod.reference)} loaded={sheetStock.loaded} />
+                      ) : (
+                        <StatusBadge status={prod.stockStatus} />
+                      )}
                       </td>
                       <td className="text-right">
                         <div className="inline-flex items-center justify-end gap-0.5">

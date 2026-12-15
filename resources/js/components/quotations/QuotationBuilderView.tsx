@@ -1190,7 +1190,7 @@ export const QuotationBuilderView: React.FC = () => {
                             <span className="text-[11px] font-mono text-zinc-300 font-semibold">
                               {formatMAD(getProductSellingPriceTTC(prod, vatRate))} TTC
                             </span>
-                            <SheetStockBadge entry={sheetStock.lookup(prod.reference)} loaded={sheetStock.loaded} />
+                            <SheetStockBadge entry={sheetStock.lookup(prod.reference)} loaded={sheetStock.loaded && sheetStock.available} />
                           </span>
                         </div>
                       </div>
