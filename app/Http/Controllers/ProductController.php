@@ -87,10 +87,11 @@ class ProductController extends Controller
             $data['selling_price_ttc'] = round($price * (1 + $vat), 2);
         }
 
-        return ($creating ? [
+        // Les valeurs envoyées priment ; les valeurs par défaut ne comblent que les champs absents.
+        return $data + ($creating ? [
             'category' => 'Salon', 'description' => '', 'image' => 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80',
             'unit' => 'Pièce', 'stock_status' => 'En stock', 'active' => true,
-        ] : []) + $data;
+        ] : []);
     }
 
     private function referenceExists(string $reference, ?string $exceptId = null): bool

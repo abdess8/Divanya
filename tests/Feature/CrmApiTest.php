@@ -54,6 +54,15 @@ class CrmApiTest extends TestCase
             'reference' => 'DIV-API-1', 'title' => 'Fauteuil API', 'sellingPriceHT' => 1000,
         ])->assertCreated()->assertJsonPath('sellingPriceTTC', 1200)->json();
 
+        $this->postJson('/api/products', [
+            'reference' => 'DIV-API-3', 'title' => 'Commode API', 'sellingPriceHT' => 1000,
+            'category' => 'Chambre & Suite', 'image' => 'https://divanya.ma/commode.jpg', 'description' => 'Commode en laque',
+        ])->assertCreated()
+            ->assertJsonPath('category', 'Chambre & Suite')
+            ->assertJsonPath('image', 'https://divanya.ma/commode.jpg')
+            ->assertJsonPath('description', 'Commode en laque');
+        $this->assertSame('Salon', $created['category']);
+
         $this->putJson('/api/products/'.$created['id'], ['sellingPriceHT' => 1500, 'vat' => 0.1])
             ->assertOk()->assertJsonPath('sellingPriceTTC', 1650);
         $this->postJson('/api/products/import', ['items' => [
