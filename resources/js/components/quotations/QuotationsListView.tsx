@@ -247,7 +247,11 @@ export const QuotationsListView: React.FC = () => {
     }
   };
 
+  const [sharingId, setSharingId] = useState<string | null>(null);
+
   const handleShare = async (quote: Quotation) => {
+    if (sharingId) return;
+    setSharingId(quote.id);
     try {
       const payload = await shareQuotationWhatsApp(quote.id);
       if (!payload.phoneValid) {
@@ -260,6 +264,8 @@ export const QuotationsListView: React.FC = () => {
       }
     } catch (e: any) {
       showToast(e?.message || 'Erreur partage WhatsApp', 'error');
+    } finally {
+      setSharingId(null);
     }
   };
 
@@ -501,9 +507,10 @@ export const QuotationsListView: React.FC = () => {
                             </button>
                             <button
                               onClick={() => handleShare(quote)}
-                              className="p-1.5 rounded-[8px] border border-[#25D366]/40 bg-[#25D366] text-white hover:bg-[#1ebe57] transition-colors cursor-pointer"
-                              title="Partager via WhatsApp"
-                              aria-label="Partager via WhatsApp"
+                              disabled={sharingId !== null}
+                              className={`p-1.5 rounded-[8px] border border-[#25D366]/40 bg-[#25D366] text-white hover:bg-[#1ebe57] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait ${sharingId === quote.id ? 'animate-pulse' : ''}`}
+                              title="Envoyer le devis en PDF sur WhatsApp"
+                              aria-label="Envoyer le devis en PDF sur WhatsApp"
                             >
                               <WhatsAppIcon className="w-3.5 h-3.5" />
                             </button>

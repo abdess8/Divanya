@@ -44,7 +44,7 @@ export function normalizeMoroccoWhatsApp(phone?: string | null): string | null {
   return null;
 }
 
-export function buildWhatsAppQuotationMessage(quotation: Quotation, publicUrl: string): string {
+export function buildWhatsAppQuotationMessage(quotation: Quotation, _publicUrl?: string): string {
   const clientName =
     quotation.customer?.contactName || quotation.customer?.companyName || 'Client';
 
@@ -53,8 +53,7 @@ export function buildWhatsAppQuotationMessage(quotation: Quotation, publicUrl: s
     '',
     `Nous avons le plaisir de vous transmettre votre devis personnalisé DIVANYA, réf. ${quotation.quotationNumber}.`,
     '',
-    'Veuillez trouver ci-joint votre devis personnalisé, établi selon votre sélection :',
-    publicUrl,
+    'Veuillez trouver ci-joint votre devis en PDF, établi selon votre sélection.',
     '',
     'Nous restons à votre disposition pour toute information complémentaire ou modification de votre sélection.',
     '',

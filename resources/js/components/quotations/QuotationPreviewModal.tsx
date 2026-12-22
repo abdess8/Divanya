@@ -92,7 +92,6 @@ export const QuotationPreviewModal: React.FC = () => {
       setBusy('share');
       const payload = await shareQuotationWhatsApp(activeQuotationForPreview.id);
       setShareUrl(payload.publicUrl);
-      setShowShareModal(true);
       if (!payload.phoneValid) {
         showToast('Le numéro WhatsApp du client est invalide. Choisissez un contact dans WhatsApp.');
       }
@@ -235,6 +234,9 @@ export const QuotationPreviewModal: React.FC = () => {
             busy={busy === 'share'}
             disabled={busy !== null && busy !== 'share'}
             onClick={handleWhatsAppShare}
+            label="Envoyer PDF"
+            busyLabel="Préparation..."
+            title="Envoyer le devis en PDF sur WhatsApp"
           />
         </div>
       </div>

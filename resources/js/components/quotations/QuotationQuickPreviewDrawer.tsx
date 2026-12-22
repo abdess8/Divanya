@@ -64,6 +64,7 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
   const isDirectrice = hasAnyPermission(['quotations.update', 'quotations.update_assigned', 'quotations.public_link']);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [waBusy, setWaBusy] = useState(false);
 
   if (!isOpen || !quotation) return null;
 
@@ -99,6 +100,8 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
   };
 
   const handleWhatsApp = async () => {
+    if (waBusy) return;
+    setWaBusy(true);
     try {
       const payload = await shareQuotationWhatsApp(quotation.id);
       if (!payload.phoneValid) {
@@ -106,6 +109,8 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
       }
     } catch (e: any) {
       showToast(e?.message || 'Erreur partage WhatsApp', 'error');
+    } finally {
+      setWaBusy(false);
     }
   };
 
@@ -445,11 +450,12 @@ export const QuotationQuickPreviewDrawer: React.FC<QuotationQuickPreviewDrawerPr
 
             <button
               onClick={handleWhatsApp}
-              className="py-2 px-3 bg-[#25D366] hover:bg-[#1ebe57] text-white text-[11px] font-bold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              title="Partager via WhatsApp"
+              disabled={waBusy}
+              className="py-2 px-3 bg-[#25D366] hover:bg-[#1ebe57] text-white text-[11px] font-bold rounded-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              title="Envoyer le devis en PDF sur WhatsApp"
             >
               <WhatsAppIcon className="w-3.5 h-3.5" />
-              <span>Partager</span>
+              <span>{waBusy ? 'Préparation...' : 'Envoyer PDF'}</span>
             </button>
 
             <button

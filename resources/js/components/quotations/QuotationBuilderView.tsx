@@ -545,6 +545,9 @@ export const QuotationBuilderView: React.FC = () => {
                 busy={pdfBusy === 'share'}
                 disabled={pdfBusy !== null && pdfBusy !== 'share'}
                 className="rounded-none tracking-widest"
+                label="Envoyer PDF"
+                busyLabel="Préparation..."
+                title="Envoyer le devis en PDF sur WhatsApp"
                 onClick={async () => {
                   if (!isPersistedQuotation(previewQuotation)) {
                     showToast('Enregistrez le devis avant de le partager.', 'error');

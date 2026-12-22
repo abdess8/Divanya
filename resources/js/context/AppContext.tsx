@@ -11,6 +11,7 @@ import {
   RoleSlug,
   QuotationVisualMode,
 } from '../types';
+import { fetchQuotationPdfFile, sendPdfOnWhatsApp } from '../lib/quotationWhatsAppPdf';
 import { api, DashboardPayload } from '../services/api';
 import { INITIAL_COMPANY_SETTINGS } from '../data/initialData';
 import {
@@ -534,8 +535,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, []);
 
   const shareQuotationWhatsApp = async (id: string) => withErrorToast(async () => {
-    const payload = await api.shareQuotation(id);
-    // Persist backend status into CRM state before opening WhatsApp.
+    const known =
+      quotations.find(q => q.id === id) ||
+      (activeQuotationForPreview?.id === id ? activeQuotationForPreview : null) ||
+      (editingQuotation?.id === id ? editingQuotation : null);
+
+    // PDF et message préparés en parallèle pour garder le geste de l'utilisateur « frais ».
+    const [payload, file] = await Promise.all([
+      api.shareQuotation(id),
+      fetchQuotationPdfFile({ id, quotationNumber: known?.quotationNumber || '' }),
+    ]);
+
+    // Persist backend status into CRM state.
     if (payload.status) {
       patchQuotationLocal(id, {
         status: payload.status as Quotation['status'],
@@ -543,13 +554,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         publicToken: payload.publicToken,
       });
     }
-    const opened = window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
-    if (!opened) {
-      showToast('Autorisez les pop-ups pour ouvrir WhatsApp. Le devis est prêt à être partagé.', 'info');
-    } else if (payload.statusChanged) {
-      showToast('Devis marqué comme Envoyé');
+
+    const result = await sendPdfOnWhatsApp({
+      file,
+      message: payload.message,
+      whatsappUrl: payload.whatsappUrl,
+    });
+
+    if (result === 'shared') {
+      showToast('Devis PDF envoyé sur WhatsApp');
+    } else if (result === 'cancelled') {
+      showToast('Envoi annulé. Le message est copié si vous voulez le coller.', 'info');
+    } else if (result === 'desktop') {
+      showToast('PDF téléchargé : glissez-le dans la conversation WhatsApp qui vient de s’ouvrir.', 'info');
+    } else {
+      showToast('PDF téléchargé. Autorisez les pop-ups pour ouvrir WhatsApp (message copié).', 'info');
     }
-    return payload;
+
+    // Sur téléphone le contact est choisi dans WhatsApp : pas d'alerte « numéro invalide ».
+    return { ...payload, phoneValid: payload.phoneValid || result === 'shared' || result === 'cancelled' };
   });
 
   // Soft real-time: poll quotation updates (RBAC-scoped) while authenticated.
