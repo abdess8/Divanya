@@ -248,17 +248,12 @@ class QuotationController extends Controller
         $clientName = $quotation->customer?->contact_name
             ?: $quotation->customer?->company_name
             ?: 'Client';
-        $total = number_format((float) $quotation->total_ttc, 2, ',', ' ').' MAD';
-        $validity = (int) $quotation->validity_days;
-
         $message = "Bonjour {$clientName},\n\n"
-            ."Veuillez trouver votre proposition commerciale DIVANYA.\n\n"
-            ."Devis : {$quotation->quotation_number}\n"
-            ."Montant TTC : {$total}\n"
-            ."Validité : {$validity} jours\n\n"
-            ."Consulter et répondre au devis :\n{$publicUrl}\n\n"
-            ."Vous pourrez accepter ou refuser la proposition directement depuis cette page.\n\n"
-            ."Cordialement,\nDIVANYA\nShowroom Casablanca";
+            ."Nous avons le plaisir de vous transmettre votre devis personnalisé DIVANYA, réf. {$quotation->quotation_number}.\n\n"
+            ."Veuillez trouver ci-joint votre devis personnalisé, établi selon votre sélection :\n{$publicUrl}\n\n"
+            ."Nous restons à votre disposition pour toute information complémentaire ou modification de votre sélection.\n\n"
+            ."Merci pour votre confiance.\n\n"
+            ."L’équipe DIVANYA";
 
         $whatsappUrl = $phone
             ? 'https://wa.me/'.$phone.'?text='.rawurlencode($message)

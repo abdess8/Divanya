@@ -1,5 +1,4 @@
 import type { Quotation } from '../types';
-import { formatMAD } from './formatters';
 import { paths } from '../routing/paths';
 
 export function quotationPreviewUrl(quotation: Pick<Quotation, 'quotationNumber' | 'id'>): string {
@@ -52,20 +51,16 @@ export function buildWhatsAppQuotationMessage(quotation: Quotation, publicUrl: s
   return [
     `Bonjour ${clientName},`,
     '',
-    'Veuillez trouver votre proposition commerciale DIVANYA.',
+    `Nous avons le plaisir de vous transmettre votre devis personnalisé DIVANYA, réf. ${quotation.quotationNumber}.`,
     '',
-    `Devis : ${quotation.quotationNumber}`,
-    `Montant TTC : ${formatMAD(quotation.totalTTC)}`,
-    `Validité : ${quotation.validityDays || 30} jours`,
-    '',
-    'Consulter et répondre au devis :',
+    'Veuillez trouver ci-joint votre devis personnalisé, établi selon votre sélection :',
     publicUrl,
     '',
-    'Vous pourrez accepter ou refuser la proposition directement depuis cette page.',
+    'Nous restons à votre disposition pour toute information complémentaire ou modification de votre sélection.',
     '',
-    'Cordialement,',
-    'DIVANYA',
-    'Showroom Casablanca',
+    'Merci pour votre confiance.',
+    '',
+    'L’équipe DIVANYA',
   ].join('\n');
 }
 
