@@ -51,13 +51,9 @@ export function buildWhatsAppQuotationMessage(quotation: Quotation, _publicUrl?:
   return [
     `Bonjour ${clientName},`,
     '',
-    `Nous avons le plaisir de vous transmettre votre devis personnalisé DIVANYA, réf. ${quotation.quotationNumber}.`,
-    '',
     'Veuillez trouver ci-joint votre devis en PDF, établi selon votre sélection.',
     '',
     'Nous restons à votre disposition pour toute information complémentaire ou modification de votre sélection.',
-    '',
-    'Merci pour votre confiance.',
     '',
     'L’équipe DIVANYA',
   ].join('\n');

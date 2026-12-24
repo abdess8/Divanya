@@ -249,10 +249,8 @@ class QuotationController extends Controller
             ?: $quotation->customer?->company_name
             ?: 'Client';
         $message = "Bonjour {$clientName},\n\n"
-            ."Nous avons le plaisir de vous transmettre votre devis personnalisé DIVANYA, réf. {$quotation->quotation_number}.\n\n"
             ."Veuillez trouver ci-joint votre devis en PDF, établi selon votre sélection.\n\n"
             ."Nous restons à votre disposition pour toute information complémentaire ou modification de votre sélection.\n\n"
-            ."Merci pour votre confiance.\n\n"
             ."L’équipe DIVANYA";
 
         $whatsappUrl = $phone
