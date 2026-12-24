@@ -115,7 +115,7 @@ const MainLayout: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden relative bg-[var(--color-bg-canvas)] text-[var(--color-text)]">
+    <div className="flex h-dvh w-full overflow-hidden relative bg-[var(--color-bg-canvas)] text-[var(--color-text)]">
       <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
 
       <div className="flex-1 flex flex-col h-full relative overflow-hidden min-w-0">

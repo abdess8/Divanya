@@ -83,9 +83,10 @@
     width: 100%;
   }
 
-  /* Téléphone : le devis est réduit à la largeur de l'écran (voir PublicQuotationView). Impression : taille réelle. */
+  /* Téléphone / tablette : le devis est réduit à la largeur de l'écran (voir FitToWidth). Impression : taille réelle. */
   @media print {
     .public-quote-document {
+      width: 210mm !important;
       height: auto !important;
       overflow: visible !important;
     }

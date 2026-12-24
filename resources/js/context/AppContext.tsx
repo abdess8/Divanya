@@ -565,10 +565,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       showToast('Devis PDF envoyé sur WhatsApp');
     } else if (result === 'cancelled') {
       showToast('Envoi annulé. Le message est copié si vous voulez le coller.', 'info');
-    } else if (result === 'desktop') {
-      showToast('PDF téléchargé : glissez-le dans la conversation WhatsApp qui vient de s’ouvrir.', 'info');
     } else {
-      showToast('PDF téléchargé. Autorisez les pop-ups pour ouvrir WhatsApp (message copié).', 'info');
+      showToast('Glissez le PDF dans WhatsApp, puis collez le message sous le PDF (Ctrl + V).', 'info');
     }
 
     // Sur téléphone le contact est choisi dans WhatsApp : pas d'alerte « numéro invalide ».

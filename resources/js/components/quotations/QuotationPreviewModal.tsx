@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { Quotation3PageDocument } from './Quotation3PageDocument';
+import { FitToWidth } from './FitToWidth';
 import { api } from '../../services/api';
 import {
   downloadQuotationPdf,
@@ -33,7 +34,7 @@ export const QuotationPreviewModal: React.FC = () => {
     patchQuotationLocal,
   } = useApp();
 
-  const [zoom, setZoom] = useState<number>(0.9);
+  const [zoom, setZoom] = useState<number>(1);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [showShareModal, setShowShareModal] = useState<boolean>(false);
   const [busy, setBusy] = useState<'preview' | 'download' | 'share' | null>(null);
@@ -132,7 +133,7 @@ export const QuotationPreviewModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 bg-[#2E2A25]/85 backdrop-blur-md flex flex-col overflow-hidden">
-      <div className="no-print h-16 bg-[#FFFFFF] border-b border-[#E9DFCE] px-6 flex items-center justify-between shrink-0 shadow-sm">
+      <div className="no-print min-h-16 py-2 bg-[#FFFFFF] border-b border-[#E9DFCE] px-3 lg:px-6 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-sm">
         <div className="flex items-center gap-4">
           <button
             onClick={closePreview}
@@ -151,7 +152,7 @@ export const QuotationPreviewModal: React.FC = () => {
                 A4 Prestige • PDF
               </span>
             </span>
-            <p className="text-xs text-[#8B8172] font-medium truncate max-w-xs sm:max-w-md">
+            <p className="text-xs text-[#8B8172] font-medium truncate max-w-[56vw] sm:max-w-md">
               {activeQuotationForPreview.customer.companyName} • {activeQuotationForPreview.projectTitle}
             </p>
           </div>
@@ -241,20 +242,14 @@ export const QuotationPreviewModal: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex justify-center bg-[#2E2A25]/20 select-none">
-        <div
-          style={{
-            transform: `scale(${zoom})`,
-            transformOrigin: 'top center',
-            transition: 'transform 0.15s ease-out',
-          }}
-        >
+      <div className="flex-1 overflow-y-auto p-3 lg:p-8 bg-[#2E2A25]/20 select-none">
+        <FitToWidth zoom={zoom}>
           <Quotation3PageDocument
             quotation={activeQuotationForPreview}
             companySettings={companySettings}
             visualMode="luxury"
           />
-        </div>
+        </FitToWidth>
       </div>
 
       {showShareModal && (

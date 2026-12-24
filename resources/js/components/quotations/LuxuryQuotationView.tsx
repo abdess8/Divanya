@@ -18,6 +18,7 @@ import {
   Facebook,
 } from 'lucide-react';
 import { WhatsAppIcon } from '../ui';
+import { paginateQuotationItems } from '../../lib/quotationPagination';
 
 interface LuxuryQuotationViewProps {
   quotation: Quotation;
@@ -70,6 +71,8 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
   const showLegacyGlobalDiscount = legacyDiscountPercent > 0 || legacyDiscountAmount > 0;
 
   const itemCount = normalizedItems.length;
+  const itemPages = paginateQuotationItems(normalizedItems, Boolean(companySettings.bankRib));
+  const pageCount = itemPages.length + 1;
 
   // City check for delivery terms: Casablanca vs Hors Casablanca
   const customerCity = (customer?.city || '').trim().toLowerCase();
@@ -80,7 +83,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
     customerCity === '' ||
     customerCity === 'maroc';
 
-  // Dynamic row sizing for Page 2 to guarantee exactly 2 pages with optical perfection
+  // Row sizing: airy for short quotations, compact for long ones (split over several pages)
   const getRowPaddingClass = () => {
     if (itemCount <= 2) return 'py-3';
     if (itemCount === 3) return 'py-2.5';
@@ -269,7 +272,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
         <div className="px-14 py-6 flex flex-col items-center gap-2">
           <div className="w-24 h-px bg-gradient-to-r from-transparent via-[#C9A44A]/60 to-transparent" />
           <span className="font-semibold text-xs tracking-[0.3em] text-[#8C7A5D]">
-            1 / 2
+            1 / {pageCount}
           </span>
         </div>
       </div>
@@ -278,8 +281,12 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
           PAGE 2 (DIVANYA LUXURY): EN-TÊTE + CLIENT & DIVANYA + TABLEAU PRODUITS
           + CONDITIONS + TOTAUX + MERCI + FOOTER LÉGAL + PAGE 2 / 2
           ========================================================================= */}
+      {itemPages.map((pageItems, pageIndex) => {
+        const isLastPage = pageIndex === itemPages.length - 1;
+        return (
       <div
-        id="quotation-page-2"
+        key={pageIndex}
+        id={`quotation-page-${pageIndex + 2}`}
         className="print-page w-[210mm] min-h-[297mm] h-[297mm] max-h-[297mm] bg-[#FAF8F2] text-[#2A2521] shadow-2xl flex flex-col justify-between overflow-hidden relative box-border border border-[#E5DCB8]/80 print:border-none print:shadow-none"
         style={{ width: '210mm', height: '297mm', fontFamily: "'Lato', sans-serif" }}
       >
@@ -330,7 +337,8 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
 
         {/* Page 2 Main Content Container */}
         <div className="px-8 pt-2 pb-1 flex-1 flex flex-col justify-start overflow-hidden">
-          {/* INFORMATIONS CLIENT: full-width, two optimized lines */}
+          {/* INFORMATIONS CLIENT: full-width, two optimized lines (first articles page only) */}
+          {pageIndex === 0 && (
           <div className="bg-gradient-to-r from-[#FDFCFA] via-[#FAF7F1] to-[#FDFCFA] border border-[#E8DFC8] rounded-[8px] px-5 py-3 w-full text-[10px] text-[#4A453E] shadow-2xs mb-[5px]">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex items-center gap-1.5 shrink-0">
@@ -362,8 +370,10 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           {/* PRODUCT TABLE: Exactly 5 pixels below the Client banner */}
+          {pageItems.length > 0 && (
           <div className="overflow-hidden rounded-[10px] border border-[#E8DFC8] bg-white shadow-2xs">
             <table className="w-full border-collapse">
               <thead>
@@ -377,7 +387,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0EAE0] text-xs">
-                {normalizedItems.map((item, idx) => {
+                {pageItems.map((item, idx) => {
                   const calc = calculateQuotationItem(item, vatRate);
                   const hasDiscount = calc.discountPercent > 0;
 
@@ -448,8 +458,10 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
               </tbody>
             </table>
           </div>
+          )}
 
-          {/* Section: Conditions Générales & Règlement (Left) + Price Summary (Right) */}
+          {/* Section: Conditions Générales & Règlement (Left) + Price Summary (Right) — last page only */}
+          {isLastPage && (
           <div className="grid grid-cols-12 gap-3.5 items-start mt-auto pt-1">
             {/* Left Column: Conditions Générales + Conditions de Règlement + Merci */}
             <div className="col-span-7 space-y-2">
@@ -604,9 +616,10 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
               </div>
             </div>
           </div>
+          )}
         </div>
 
-        {/* FOOTER — PAGE 2 ONLY: Clean, compact and elegant company footer with small icons + clickable links */}
+        {/* FOOTER — ARTICLES PAGES ONLY: Clean, compact and elegant company footer with small icons + clickable links */}
         <div className="px-8 py-2 bg-[#F6F2EA] border-t border-[#E8DFC8] text-[9px] text-[#6B645A] shrink-0 space-y-1">
           {/* Row 1: Company Identity, 4 Espaces Boutiques, ICE, and Page Number */}
           <div className="flex flex-wrap items-center justify-between gap-y-0.5">
@@ -621,7 +634,7 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
             </div>
 
             <div className="font-semibold text-xs text-[#8C7A5D] tracking-widest tabular-nums">
-              PAGE 02 — 02
+              PAGE {String(pageIndex + 2).padStart(2, '0')} — {String(pageCount).padStart(2, '0')}
             </div>
           </div>
 
@@ -717,6 +730,8 @@ export const LuxuryQuotationView: React.FC<LuxuryQuotationViewProps> = ({
           </div>
         </div>
       </div>
+        );
+      })}
     </div>
   );
 };

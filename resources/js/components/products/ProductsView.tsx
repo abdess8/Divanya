@@ -376,7 +376,7 @@ export const ProductsView: React.FC = () => {
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Réf., titre…"
               aria-label="Rechercher un produit"
-              className="app-input pl-9 pr-2 h-8 text-[11px] w-full"
+              className="app-input pl-9! pr-2 h-8 text-[11px] w-full"
             />
           </div>
 
@@ -476,7 +476,7 @@ export const ProductsView: React.FC = () => {
                   <select
                     value={bulkCategory}
                     onChange={e => setBulkCategory(e.target.value)}
-                    className="app-input h-9 text-[11px] pl-8 w-full"
+                    className="app-input h-9 text-[11px] pl-8! w-full"
                     aria-label="Nouvelle catégorie"
                     disabled={bulkBusy}
                   >
@@ -493,7 +493,7 @@ export const ProductsView: React.FC = () => {
                   <select
                     value={bulkStock}
                     onChange={e => setBulkStock(e.target.value)}
-                    className="app-input h-9 text-[11px] pl-8 w-full"
+                    className="app-input h-9 text-[11px] pl-8! w-full"
                     aria-label="Nouveau statut stock"
                     disabled={bulkBusy}
                   >

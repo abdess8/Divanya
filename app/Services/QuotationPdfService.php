@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CompanySetting;
 use App\Models\Quotation;
+use App\Support\QuotationPagination;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,10 +33,22 @@ class QuotationPdfService
             return $item;
         });
 
+        $offset = 0;
+        $itemPages = collect(QuotationPagination::split(
+            $items->map(fn ($item) => $item->only(['title', 'dimensions', 'reference']))->all(),
+            filled($settings->bank_rib),
+        ))->map(function (int $count) use ($items, &$offset) {
+            $page = $items->slice($offset, $count)->values();
+            $offset += $count;
+
+            return $page;
+        });
+
         return view('pdf.quotations.luxury', [
             'quotation' => $quotation,
             'customer' => $quotation->customer,
             'items' => $items,
+            'itemPages' => $itemPages,
             'settings' => $settings,
             'logoSrc' => $logoSrc,
             'showroomSrc' => $showroomSrc,

@@ -217,7 +217,7 @@ export const CustomersView: React.FC = () => {
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Rechercher un client…"
               aria-label="Rechercher un client"
-              className="app-input pl-9"
+              className="app-input pl-9!"
             />
           </div>
 

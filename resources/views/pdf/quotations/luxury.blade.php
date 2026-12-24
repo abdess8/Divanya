@@ -52,13 +52,13 @@ html, body {
   table-layout: fixed;
 }
 .p2-sheet-main {
-  height: 248mm;
+  height: 262mm;
   vertical-align: top;
   padding: 0;
   overflow: hidden;
 }
 .p2-sheet-foot {
-  height: 33mm;
+  height: 19mm;
   vertical-align: bottom;
   padding: 0;
   overflow: hidden;
@@ -754,7 +754,8 @@ table.items tbody tr:last-child td { border-bottom: none; }
   </div>
 </div>
 
-{{-- ===================== PAGE 2 — DETAIL ===================== --}}
+{{-- ===================== PAGES 2+ — ARTICLES (conditions et total sur la dernière) ===================== --}}
+@foreach($itemPages as $pageItems)
 <div class="page page-2">
   <table class="p2-sheet" cellspacing="0" cellpadding="0">
     <tr>
@@ -794,6 +795,7 @@ table.items tbody tr:last-child td { border-bottom: none; }
         </div>
 
         <div class="p2-main-pad">
+    @if($loop->first)
     <div class="client">
       <table cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
         <tr>
@@ -815,6 +817,9 @@ table.items tbody tr:last-child td { border-bottom: none; }
       </table>
     </div>
 
+    @endif
+
+    @if($pageItems->isNotEmpty() || $items->isEmpty())
     <div class="table-wrap">
       <table class="items" cellspacing="0" cellpadding="0">
         <thead>
@@ -828,7 +833,7 @@ table.items tbody tr:last-child td { border-bottom: none; }
           </tr>
         </thead>
         <tbody>
-          @forelse($items as $item)
+          @forelse($pageItems as $item)
             @php
               $unitTtc = (float) ($item->unit_price_ttc ?? 0);
               $finalTtc = (float) ($item->final_price_ttc ?? 0);
@@ -866,7 +871,9 @@ table.items tbody tr:last-child td { border-bottom: none; }
         </tbody>
       </table>
     </div>
+    @endif
 
+    @if($loop->last)
     <table class="bottom" cellspacing="0" cellpadding="0">
       <tr>
         <td class="bottom-left">
@@ -944,6 +951,7 @@ table.items tbody tr:last-child td { border-bottom: none; }
         </td>
       </tr>
     </table>
+    @endif
   </div>
       </td>
     </tr>
@@ -997,5 +1005,6 @@ table.items tbody tr:last-child td { border-bottom: none; }
     </tr>
   </table>
 </div>
+@endforeach
 </body>
 </html>

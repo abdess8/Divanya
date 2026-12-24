@@ -327,7 +327,7 @@ export const QuotationsListView: React.FC = () => {
               value={localSearch}
               onChange={e => setLocalSearch(e.target.value)}
               placeholder="N° devis, client, projet…"
-              className="app-input pl-9"
+              className="app-input pl-9!"
             />
           </div>
 

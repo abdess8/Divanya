@@ -16,6 +16,7 @@ import {
   normalizeQuotationItem,
 } from '../../lib/quotationTotals';
 import { Quotation3PageDocument } from './Quotation3PageDocument';
+import { FitToWidth } from './FitToWidth';
 import { paths } from '../../routing/paths';
 import {
   ArrowLeft,
@@ -459,7 +460,7 @@ export const QuotationBuilderView: React.FC = () => {
                 <h2 className="text-sm sm:text-base font-light text-white tracking-wide uppercase flex flex-wrap items-center gap-2">
                   <span>{editingQuotation?.id ? `Modifier ${editingQuotation.quotationNumber}` : 'Nouveau Devis Commercial'}</span>
                   <span className="text-[10px] font-mono tracking-wider uppercase text-[#C9A227] bg-[#C9A227]/10 px-2 py-0.5 border border-[#C9A227]/30">
-                    A4 Prestige • 3 Pages
+                    A4 Prestige
                   </span>
                 </h2>
                 <p className="text-xs text-zinc-400 font-light">
@@ -601,7 +602,7 @@ export const QuotationBuilderView: React.FC = () => {
                         ? 'border-[#C9A227] bg-[#C9A227] text-black font-bold'
                         : isCompleted
                         ? 'border-zinc-700 bg-zinc-800 text-white'
-                        : 'border-zinc-800 bg-zinc-900/50 text-zinc-500'
+                        : 'border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]'
                     }`}
                   >
                     {isCompleted ? <Check className="w-3 h-3" /> : st.number}
@@ -914,14 +915,25 @@ export const QuotationBuilderView: React.FC = () => {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddCustomItem}
-                  className="py-1.5 px-3 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[#C9A227]" />
-                  <span>Article Sur-Mesure</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {/* Tablette portrait / téléphone : le catalogue est sous la liste, accès direct */}
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('builder-catalog')?.scrollIntoView({ block: 'start' })}
+                    className="lg:hidden py-1.5 px-3 bg-[#C9A227] text-black text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Catalogue</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddCustomItem}
+                    className="py-1.5 px-3 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#C9A227]" />
+                    <span>Article Sur-Mesure</span>
+                  </button>
+                </div>
               </div>
 
               {items.length === 0 ? (
@@ -930,7 +942,7 @@ export const QuotationBuilderView: React.FC = () => {
                     Votre devis ne contient aucun article pour le moment.
                   </p>
                   <p className="text-xs text-zinc-500">
-                    Sélectionnez des pièces dans le catalogue à droite ou créez une ligne sur-mesure.
+                    Sélectionnez des pièces dans le catalogue ou créez une ligne sur-mesure.
                   </p>
                 </div>
               ) : (
@@ -1122,7 +1134,10 @@ export const QuotationBuilderView: React.FC = () => {
             </div>
 
             {/* Right 5 Cols: Showroom Catalog */}
-            <div className="lg:col-span-5 bg-[#0a0a0a] border border-zinc-800 p-5 flex flex-col h-[700px]">
+            <div
+              id="builder-catalog"
+              className="lg:col-span-5 bg-[#0a0a0a] border border-zinc-800 p-5 flex flex-col h-[700px] max-h-[calc(100dvh-7rem)] scroll-mt-28 lg:sticky lg:top-24 lg:self-start"
+            >
               <div className="space-y-3 pb-3 border-b border-zinc-800">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#C9A227] flex items-center justify-between">
                   <span>Catalogue Mobilier ({filteredCatalog.length})</span>
@@ -1509,12 +1524,14 @@ export const QuotationBuilderView: React.FC = () => {
         {currentStep === 4 && (
           <div className="space-y-6">
             {/* DIRECT 2-PAGE VIEW CONTAINER — actions live in the top header row */}
-            <div className="bg-[#050505] p-2 sm:p-6 overflow-x-auto flex justify-center">
-              <Quotation3PageDocument
-                quotation={previewQuotation}
-                companySettings={companySettings}
-                visualMode={visualMode}
-              />
+            <div className="bg-[#050505] p-2 lg:p-6">
+              <FitToWidth>
+                <Quotation3PageDocument
+                  quotation={previewQuotation}
+                  companySettings={companySettings}
+                  visualMode={visualMode}
+                />
+              </FitToWidth>
             </div>
           </div>
         )}

@@ -312,7 +312,7 @@ export const OpportunitiesView: React.FC = () => {
               value={searchFilter}
               onChange={e => setSearchFilter(e.target.value)}
               placeholder="Filtrer…"
-              className="app-input pl-9 pr-2 h-8 text-[11px] w-full"
+              className="app-input pl-9! pr-2 h-8 text-[11px] w-full"
             />
           </div>
 

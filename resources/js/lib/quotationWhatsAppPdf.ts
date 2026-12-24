@@ -6,11 +6,12 @@ import { quotationDownloadUrl } from './quotationPdf';
  *
  * - Téléphone / tablette : le PDF est partagé via la feuille de partage native
  *   (l'utilisateur choisit WhatsApp puis le client) → le PDF arrive en pièce jointe.
- * - Ordinateur : le PDF est téléchargé et la conversation WhatsApp du client
- *   s'ouvre avec le message prêt ; il suffit d'y glisser le PDF.
+ *   avec le message en légende, en un seul envoi.
+ * - Ordinateur : le PDF est téléchargé et le message copié ; la conversation s'ouvre
+ *   SANS texte, pour que le message parte en légende du PDF et non tout seul avant.
  */
 
-export type PdfShareResult = 'shared' | 'cancelled' | 'desktop' | 'desktop-popup-blocked';
+export type PdfShareResult = 'shared' | 'cancelled' | 'desktop';
 
 export async function fetchQuotationPdfFile(
   quotation: Pick<Quotation, 'quotationNumber' | 'id'>,
@@ -37,7 +38,10 @@ export function canSharePdfNatively(): boolean {
   const ua = navigator.userAgent || '';
   const uaMobile = (navigator as any).userAgentData?.mobile === true;
   const isIPadOS = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
-  const isMobile = uaMobile || isIPadOS || /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  // Chrome sur tablette Android s'annonce souvent comme un ordinateur Linux (« version pour ordinateur »).
+  const isAndroidDesktopMode = /Linux|CrOS/.test(ua) && navigator.maxTouchPoints > 1;
+  const isMobile =
+    uaMobile || isIPadOS || isAndroidDesktopMode || /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
   if (!isMobile) return false;
 
   try {
@@ -109,6 +113,48 @@ function askTapToShare(file: File, text: string): Promise<PdfShareResult> {
   });
 }
 
+/** Ordinateur : marche à suivre affichée avant d'ouvrir WhatsApp (le clic évite aussi le blocage des pop-ups). */
+function guideDesktopSend(file: File, text: string, chatUrl: string): Promise<PdfShareResult> {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.className =
+      'fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4';
+    overlay.innerHTML = `
+      <div class="w-full max-w-sm bg-white rounded-[16px] p-5 shadow-2xl space-y-4">
+        <div>
+          <p class="text-sm font-semibold text-[#2E2A25]">Le PDF est téléchargé, le message est copié</p>
+          <p class="text-xs text-[#8B8172] mt-1 truncate"></p>
+        </div>
+        <ol class="list-decimal pl-4 space-y-1.5 text-xs text-[#4A453E]">
+          <li>Glissez le PDF dans la conversation WhatsApp.</li>
+          <li>Collez le message sous le PDF (Ctrl + V).</li>
+          <li>Envoyez : tout part en un seul message.</li>
+        </ol>
+        <button type="button" data-act="open"
+          class="w-full py-3 rounded-[11px] bg-[#25D366] hover:bg-[#1ebe57] text-white text-xs font-bold uppercase tracking-widest cursor-pointer">
+          Ouvrir WhatsApp
+        </button>
+        <button type="button" data-act="cancel"
+          class="w-full py-2 text-xs text-[#8B8172] uppercase tracking-wider cursor-pointer">
+          Annuler
+        </button>
+      </div>`;
+    (overlay.querySelector('p.truncate') as HTMLElement).textContent = file.name;
+
+    overlay.querySelector('[data-act="open"]')!.addEventListener('click', () => {
+      void copyText(text);
+      window.open(chatUrl, '_blank', 'noopener,noreferrer');
+      overlay.remove();
+      resolve('desktop');
+    });
+    overlay.querySelector('[data-act="cancel"]')!.addEventListener('click', () => {
+      overlay.remove();
+      resolve('cancelled');
+    });
+    document.body.appendChild(overlay);
+  });
+}
+
 export async function sendPdfOnWhatsApp(options: {
   file: File;
   message: string;
@@ -131,6 +177,7 @@ export async function sendPdfOnWhatsApp(options: {
 
   downloadFile(file);
   await copyText(message);
-  const opened = window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-  return opened ? 'desktop' : 'desktop-popup-blocked';
+  const chatUrl = whatsappUrl.split('?')[0];
+  // Client sans numéro valide : on ouvre WhatsApp Web pour choisir le contact.
+  return guideDesktopSend(file, message, /\d$/.test(chatUrl) ? chatUrl : 'https://web.whatsapp.com/');
 }

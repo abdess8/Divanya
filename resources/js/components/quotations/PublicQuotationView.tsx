@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Quotation, CompanySettings } from '../../types';
 import { api, ApiError } from '../../services/api';
 import { Quotation3PageDocument } from './Quotation3PageDocument';
+import { FitToWidth } from './FitToWidth';
 import { DivanyaLogo } from '../brand/DivanyaLogo';
 import { publicQuotationPdfUrl } from '../../lib/quotationPdf';
 import { paths } from '../../routing/paths';
@@ -56,31 +57,6 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
     };
     loadQuote();
   }, [token]);
-
-  // Téléphone : le devis A4 (210 mm) est réduit pour tenir dans la largeur de l'écran, sans défilement horizontal.
-  const fitOuterRef = useRef<HTMLDivElement>(null);
-  const fitInnerRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ scale: number; height: number }>({ scale: 1, height: 0 });
-  useEffect(() => {
-    const outer = fitOuterRef.current;
-    const inner = fitInnerRef.current;
-    if (!outer || !inner) return;
-    const update = () => {
-      const docWidth = inner.offsetWidth;
-      if (!docWidth) return;
-      const scale = Math.min(1, outer.clientWidth / docWidth);
-      setFit({ scale, height: inner.offsetHeight * scale });
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(outer);
-    ro.observe(inner);
-    window.addEventListener('resize', update);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', update);
-    };
-  }, [quotation, companySettings]);
 
   // Natural document scroll (body must not be overflow:hidden — see app.blade.php).
   useEffect(() => {
@@ -299,27 +275,13 @@ export const PublicQuotationView: React.FC<PublicQuotationViewProps> = ({ token,
       </header>
 
       <main className="flex-1 py-6 sm:py-8 px-2 sm:px-4 bg-[#FAF8F1]">
-        <div
-          ref={fitOuterRef}
-          className="mx-auto w-full max-w-[210mm] public-quote-document"
-          style={fit.scale < 1 ? { height: fit.height, overflow: 'hidden' } : undefined}
-        >
-          <div
-            ref={fitInnerRef}
-            className="public-quote-fit"
-            style={{
-              width: '210mm',
-              transformOrigin: 'top left',
-              transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined,
-            }}
-          >
-            <Quotation3PageDocument
-              quotation={quotation}
-              companySettings={companySettings}
-              visualMode="luxury"
-            />
-          </div>
-        </div>
+        <FitToWidth>
+          <Quotation3PageDocument
+            quotation={quotation}
+            companySettings={companySettings}
+            visualMode="luxury"
+          />
+        </FitToWidth>
       </main>
 
       <footer className="no-print bg-[#FFFFFF] border-t border-[#E9DFCE] py-6 px-6 text-center text-xs text-[#8B8172]">
