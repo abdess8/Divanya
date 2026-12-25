@@ -101,7 +101,7 @@ export const QuotationBuilderView: React.FC = () => {
   const [newCustomerForm, setNewCustomerForm] = useState<Partial<Customer>>({
     companyName: '',
     contactName: '',
-    phone: '+212 6 ',
+    phone: '',
     email: '',
     address: '',
     city: 'Casablanca',
@@ -843,8 +843,9 @@ export const QuotationBuilderView: React.FC = () => {
                       Téléphone
                     </label>
                     <input
-                      type="text"
+                      type="tel"
                       value={newCustomerForm.phone}
+                      placeholder="06 12 34 56 78"
                       onChange={e => setNewCustomerForm({ ...newCustomerForm, phone: e.target.value })}
                       className="w-full bg-[#050505] border border-zinc-800 px-3 py-2 text-white outline-none focus:border-[#C9A227]"
                     />

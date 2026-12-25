@@ -27,10 +27,11 @@ class WhatsAppPhone
             $digits = '212'.substr($digits, 1);
         }
 
-        if (str_starts_with($digits, '212') && strlen($digits) === 12) {
-            $local = substr($digits, 3, 1);
+        if (str_starts_with($digits, '212')) {
+            // Numéro complet tapé après l'indicatif : « +212 0661… » ou « +212 6 0661… ».
+            $digits = preg_replace('/^2126?0(?=[567]\d{8}$)/', '212', $digits) ?? $digits;
 
-            return in_array($local, ['5', '6', '7'], true) ? $digits : null;
+            return preg_match('/^212[567]\d{8}$/', $digits) === 1 ? $digits : null;
         }
 
         // Already international non-MA numbers: 10–15 digits, not starting with 0
