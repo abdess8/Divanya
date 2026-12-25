@@ -9,8 +9,8 @@ import { quotationDownloadUrl } from './quotationPdf';
  *   discussion avec un fichier joint, et sur Android il ignore le texte partagé avec un PDF.
  *   Pas de lien dans le message : les clients le prennent pour du spam.
  *   Sans numéro valide : feuille de partage native, le contact est choisi dans WhatsApp.
- * - Ordinateur : le PDF est téléchargé et le message copié ; la conversation s'ouvre
- *   SANS texte, pour que le message parte en légende du PDF et non tout seul avant.
+ * - Ordinateur : le PDF est téléchargé et la conversation s'ouvre avec le message déjà écrit.
+ *   Quand on y glisse le PDF, WhatsApp garde le message en légende : tout part en un seul envoi.
  */
 
 export type PdfShareResult = 'shared' | 'cancelled' | 'desktop';
@@ -138,6 +138,7 @@ function guideMobileSend(options: {
         </div>
         <a data-act="chat"
           class="flex items-center justify-center w-full min-h-[52px] px-4 rounded-[11px] border text-sm font-semibold cursor-pointer"></a>
+        <p class="text-xs text-[#6B6256]">Dans WhatsApp, appuyez sur la flèche verte pour envoyer le texte, puis revenez ici.</p>
         <div class="space-y-2">
           <button type="button" data-act="pdf"
             class="w-full min-h-[52px] px-4 rounded-[11px] border text-sm font-semibold cursor-pointer">
@@ -206,12 +207,12 @@ function guideDesktopSend(file: File, text: string, chatUrl: string): Promise<Pd
     overlay.innerHTML = `
       <div class="w-full max-w-sm bg-white rounded-[16px] p-5 shadow-2xl space-y-4">
         <div>
-          <p class="text-sm font-semibold text-[#2E2A25]">Le PDF est téléchargé, le message est copié</p>
+          <p class="text-sm font-semibold text-[#2E2A25]">Le PDF est téléchargé</p>
           <p class="text-xs text-[#8B8172] mt-1 truncate"></p>
         </div>
         <ol class="list-decimal pl-4 space-y-1.5 text-xs text-[#4A453E]">
-          <li>Glissez le PDF dans la conversation WhatsApp.</li>
-          <li>Collez le message sous le PDF (Ctrl + V).</li>
+          <li>WhatsApp s’ouvre sur le client avec le texte déjà écrit. Ne l’envoyez pas tout de suite.</li>
+          <li>Glissez le PDF dans la discussion : le texte reste sous le PDF.</li>
           <li>Envoyez : tout part en un seul message.</li>
         </ol>
         <button type="button" data-act="open"
@@ -266,7 +267,6 @@ export async function sendPdfOnWhatsApp(options: {
 
   downloadFile(file);
   await copyText(message);
-  const chatUrl = whatsappUrl.split('?')[0];
-  // Client sans numéro valide : on ouvre WhatsApp Web pour choisir le contact.
-  return guideDesktopSend(file, message, /\d$/.test(chatUrl) ? chatUrl : 'https://web.whatsapp.com/');
+  // Sans numéro valide, WhatsApp demande de choisir le contact ; le message reste prérempli.
+  return guideDesktopSend(file, message, whatsappUrl);
 }

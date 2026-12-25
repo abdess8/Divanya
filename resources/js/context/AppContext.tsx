@@ -574,7 +574,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } else if (result === 'cancelled') {
       showToast('Fenêtre fermée : le PDF n’a pas été envoyé.', 'info');
     } else {
-      showToast('Glissez le PDF dans WhatsApp, puis collez le message sous le PDF (Ctrl + V).', 'info');
+      showToast('Glissez le PDF dans la discussion WhatsApp : le texte reste dessous, envoyez une seule fois.', 'info');
     }
 
     // Sur téléphone le contact est choisi dans WhatsApp : pas d'alerte « numéro invalide ».
