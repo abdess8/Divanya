@@ -109,6 +109,7 @@ interface AppContextType {
 
   isBuilderOpen: boolean;
   editingQuotation: Quotation | null;
+  syncQuotations: (incoming: Quotation[]) => void;
   prepareBuilder: (quotation: Quotation | null) => void;
   openBuilder: (quotationToEdit?: Quotation, prefilledOpportunity?: Opportunity, customerId?: string) => void;
   closeBuilder: () => void;
@@ -431,6 +432,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const updateCustomer = async (id: string, data: Partial<Customer>) => withErrorToast(async () => {
     const updated = await api.updateCustomer(id, data);
     setCustomers(prev => prev.map(c => c.id === id ? updated : c));
+    // Les devis déjà chargés portent une copie du client : elle doit suivre la modification.
+    const withClient = (q: Quotation): Quotation => (q.customerId === id ? { ...q, customer: updated } : q);
+    setQuotations(prev => prev.map(withClient));
+    setActiveQuotationForPreview(prev => (prev ? withClient(prev) : prev));
+    setEditingQuotation(prev => (prev ? withClient(prev) : prev));
     showToast(`Client ${updated.companyName} mis à jour`);
     return updated;
   });
@@ -573,6 +579,44 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return { ...payload, phoneValid: payload.phoneValid || result === 'shared' || result === 'cancelled' };
   });
 
+  /** Intègre des devis à jour du serveur (et leurs clients) dans l'état de l'application. */
+  const syncQuotations = useCallback((incoming: Quotation[]) => {
+    if (!incoming.length) return;
+    // Les clients créés ailleurs (demande du site, autre appareil) arrivent avec leur devis :
+    // sans eux, « Modifier » ne retrouverait pas le bon client.
+    setCustomers(prev => {
+      const map = new Map(prev.map(c => [c.id, c]));
+      const added: Customer[] = [];
+      for (const { customer } of incoming) {
+        if (!customer?.id) continue;
+        if (!map.has(customer.id)) added.push(customer);
+        map.set(customer.id, customer);
+      }
+      return [...added.map(c => map.get(c.id)!), ...prev.map(c => map.get(c.id)!)];
+    });
+    setQuotations(prev => {
+      const map = new Map(prev.map(q => [q.id, q]));
+      for (const q of incoming) {
+        map.set(q.id, { ...(map.get(q.id) || {}), ...q });
+      }
+      // Même ordre que le chargement initial (latest() = date de création décroissante) :
+      // le dernier devis créé reste en haut, même si un ancien devis vient d'être modifié.
+      return Array.from(map.values()).sort((a, b) =>
+        String(b.createdAt || '').localeCompare(String(a.createdAt || '')),
+      );
+    });
+    setActiveQuotationForPreview(prev => {
+      if (!prev) return prev;
+      const updated = incoming.find(q => q.id === prev.id);
+      return updated ? { ...prev, ...updated } : prev;
+    });
+    setEditingQuotation(prev => {
+      if (!prev) return prev;
+      const updated = incoming.find(q => q.id === prev.id);
+      return updated ? { ...prev, ...updated } : prev;
+    });
+  }, []);
+
   // Soft real-time: poll quotation updates (RBAC-scoped) while authenticated.
   useEffect(() => {
     if (!currentUser) return;
@@ -580,37 +624,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     let since = new Date().toISOString();
     let cancelled = false;
 
-    const mergeUpdates = (incoming: Quotation[]) => {
-      if (!incoming.length) return;
-      setQuotations(prev => {
-        const map = new Map(prev.map(q => [q.id, q]));
-        for (const q of incoming) {
-          map.set(q.id, { ...(map.get(q.id) || {}), ...q });
-        }
-        // Même ordre que le chargement initial (latest() = date de création décroissante) :
-        // le dernier devis créé reste en haut, même si un ancien devis vient d'être modifié.
-        return Array.from(map.values()).sort((a, b) =>
-          String(b.createdAt || '').localeCompare(String(a.createdAt || '')),
-        );
-      });
-      setActiveQuotationForPreview(prev => {
-        if (!prev) return prev;
-        const updated = incoming.find(q => q.id === prev.id);
-        return updated ? { ...prev, ...updated } : prev;
-      });
-      setEditingQuotation(prev => {
-        if (!prev) return prev;
-        const updated = incoming.find(q => q.id === prev.id);
-        return updated ? { ...prev, ...updated } : prev;
-      });
-    };
-
     const tick = async () => {
       if (cancelled || document.hidden) return;
       try {
         const res = await api.getQuotationUpdates(since);
         if (cancelled) return;
-        mergeUpdates(res.quotations || []);
+        syncQuotations(res.quotations || []);
         if (res.serverTime) since = res.serverTime;
       } catch {
         /* ignore transient sync errors */
@@ -630,7 +649,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, [currentUser]);
+  }, [currentUser, syncQuotations]);
 
   const updateSettings = async (data: Partial<CompanySettings>) => {
     await withErrorToast(async () => {
@@ -699,11 +718,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
 
     if (prefilledOpportunity || customerId) {
-      const cust =
-        customers.find(c => c.id === (prefilledOpportunity?.customerId || customerId)) ||
-        customers[0];
+      const cust = customers.find(c => c.id === (prefilledOpportunity?.customerId || customerId));
       if (!cust) {
-        showToast('Aucun client disponible pour préremplir le devis', 'error');
+        showToast('Client introuvable. Actualisez la page puis réessayez.', 'error');
         return;
       }
       setEditingQuotation({
@@ -799,6 +816,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         isBuilderOpen,
         editingQuotation,
         prepareBuilder,
+        syncQuotations,
         openBuilder,
         closeBuilder,
         isImportModalOpen,

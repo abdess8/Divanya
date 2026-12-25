@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useStockFeed } from '../../hooks/useStockFeed';
@@ -84,7 +84,7 @@ export const QuotationBuilderView: React.FC = () => {
 
   // Form State - Step 1
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(
-    editingQuotation?.customerId || customers[0]?.id || ''
+    editingQuotation?.customerId || ''
   );
   const [projectTitle, setProjectTitle] = useState<string>(
     editingQuotation?.projectTitle || "Aménagement d'Intérieur de Prestige"
@@ -178,7 +178,24 @@ export const QuotationBuilderView: React.FC = () => {
     balanceDueTTC,
   } = financials;
 
-  const currentCustomer = customers.find(c => c.id === selectedCustomerId) || customers[0];
+  // Le client du devis est toujours proposé, même s'il n'est pas encore dans la liste chargée.
+  // Jamais de client « par défaut » : un devis ne doit pas pouvoir partir au nom d'un autre.
+  const quoteCustomer = editingQuotation?.customer;
+  const customerOptions = useMemo(
+    () =>
+      quoteCustomer?.id && !customers.some(c => c.id === quoteCustomer.id)
+        ? [quoteCustomer, ...customers]
+        : customers,
+    [customers, quoteCustomer],
+  );
+  const currentCustomer = customerOptions.find(c => c.id === selectedCustomerId);
+
+  // Contenu du formulaire au dernier enregistrement, pour savoir si l'aperçu est à jour.
+  const formSnapshot = JSON.stringify([
+    selectedCustomerId, projectTitle, deliveryLocation, commercialName, items, deliveryIncluded,
+    deliveryFee, depositPercentage, paymentTerms, deliveryDelay, validityDays, specialNotes,
+  ]);
+  const savedSnapshot = useRef(formSnapshot);
 
   // Quick Client Creation
   const handleCreateCustomerSubmit = async (e: React.FormEvent) => {
@@ -288,8 +305,9 @@ export const QuotationBuilderView: React.FC = () => {
   ): Promise<Quotation | null> => {
     if (saveBusy) return null;
 
-    const customer = customers.find(c => c.id === selectedCustomerId) || customers[0];
+    const customer = currentCustomer;
     if (!customer) {
+      setCurrentStep(1);
       showToast('Veuillez sélectionner un client', 'error');
       return null;
     }
@@ -348,6 +366,7 @@ export const QuotationBuilderView: React.FC = () => {
       }
 
       setLastSavedQuotation(savedQuote);
+      savedSnapshot.current = formSnapshot;
 
       if (!silent) {
         showToast('Devis sauvegardé.');
@@ -368,6 +387,11 @@ export const QuotationBuilderView: React.FC = () => {
   };
 
   const handleGoToStep4 = async () => {
+    // Rien n'a changé depuis l'enregistrement : l'aperçu est déjà le bon.
+    if (lastSavedQuotation?.id && savedSnapshot.current === formSnapshot) {
+      setCurrentStep(4);
+      return;
+    }
     const saved = await handleSave(true, { restoreStep: 4 });
     if (saved) {
       setCurrentStep(4);
@@ -378,8 +402,8 @@ export const QuotationBuilderView: React.FC = () => {
   const previewQuotation: Quotation = lastSavedQuotation || {
     id: editingQuotation?.id || 'new-quotation',
     quotationNumber: editingQuotation?.quotationNumber || 'DEV-2026-0009',
-    customerId: currentCustomer?.id || 'cust-1',
-    customer: currentCustomer,
+    customerId: currentCustomer?.id || '',
+    customer: currentCustomer as Customer,
     commercialId: currentUser?.id || editingQuotation?.commercialId || 'usr-1',
     commercialName,
     projectTitle,
@@ -587,7 +611,8 @@ export const QuotationBuilderView: React.FC = () => {
             return (
               <React.Fragment key={st.number}>
                 <button
-                  onClick={() => setCurrentStep(st.number)}
+                  onClick={() => (st.number === 4 ? void handleGoToStep4() : setCurrentStep(st.number))}
+                  disabled={saveBusy}
                   className={`flex items-center gap-2 lg:gap-2.5 px-2 lg:px-3 py-1.5 rounded-none text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     isCurrent
                       ? 'text-[#C9A227] border-b-2 border-[#C9A227]'
@@ -663,7 +688,8 @@ export const QuotationBuilderView: React.FC = () => {
                   onChange={e => setSelectedCustomerId(e.target.value)}
                   className="w-full bg-[#050505] border border-zinc-800 rounded-none px-3.5 py-2.5 text-xs text-white focus:border-[#C9A227] outline-none cursor-pointer"
                 >
-                  {customers.map(c => (
+                  <option value="" disabled>— Choisir le client —</option>
+                  {customerOptions.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.companyName} — Contact : {c.contactName} ({c.city || 'Casablanca'}) {c.ice ? `• ICE: ${c.ice}` : ''}
                     </option>

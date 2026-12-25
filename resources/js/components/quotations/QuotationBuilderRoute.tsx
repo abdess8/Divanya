@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { QuotationBuilderView } from './QuotationBuilderView';
+import { api } from '../../services/api';
 import { paths } from '../../routing/paths';
 
 type BuilderMode = 'create' | 'show' | 'edit';
@@ -17,7 +18,9 @@ export const QuotationBuilderRoute: React.FC<QuotationBuilderRouteProps> = ({ mo
   const { reference: rawReference } = useParams<{ reference?: string }>();
   const reference = rawReference ? decodeURIComponent(rawReference) : undefined;
   const location = useLocation();
-  const { quotations, editingQuotation, prepareBuilder, isLoading } = useApp();
+  const { quotations, editingQuotation, prepareBuilder, syncQuotations, isLoading } = useApp();
+  // Devis relu sur le serveur avant d'ouvrir le formulaire (la liste affichée peut dater).
+  const [freshId, setFreshId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   const matched = useMemo(() => {
@@ -59,7 +62,44 @@ export const QuotationBuilderRoute: React.FC<QuotationBuilderRouteProps> = ({ mo
     };
   }, [mode, matched, isLoading, prepareBuilder, location.state, location.key]);
 
-  if (!ready || isLoading) {
+  const matchedId = mode === 'create' ? null : matched?.id ?? null;
+  const justSaved = Boolean((location.state as { restoreStep?: number } | null)?.restoreStep);
+
+  useEffect(() => {
+    if (!matchedId) {
+      setFreshId(null);
+      return;
+    }
+    if (justSaved) {
+      setFreshId(matchedId);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getQuotation(matchedId)
+      .then(fresh => {
+        if (cancelled) return;
+        syncQuotations([fresh]);
+        prepareBuilder(fresh);
+      })
+      .catch(() => {
+        /* hors ligne : on garde la version déjà chargée */
+      })
+      .finally(() => {
+        if (!cancelled) setFreshId(matchedId);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [matchedId, justSaved, prepareBuilder, syncQuotations]);
+
+  // Le formulaire copie le devis à son ouverture : on attend d'avoir le bon.
+  const formReady =
+    mode === 'create'
+      ? !editingQuotation?.id
+      : !matchedId || (freshId === matchedId && editingQuotation?.id === matchedId);
+
+  if (!ready || isLoading || !formReady) {
     return (
       <div className="flex h-full min-h-[40vh] items-center justify-center text-xs font-medium text-[var(--color-text-muted)]">
         Chargement du devis…
@@ -81,5 +121,6 @@ export const QuotationBuilderRoute: React.FC<QuotationBuilderRouteProps> = ({ mo
     );
   }
 
-  return <QuotationBuilderView />;
+  // « key » : passer d'un devis à un autre repart d'un formulaire neuf.
+  return <QuotationBuilderView key={matchedId ?? 'nouveau'} />;
 };

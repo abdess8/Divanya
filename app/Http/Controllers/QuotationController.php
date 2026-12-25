@@ -62,7 +62,11 @@ class QuotationController extends Controller
 
         if (is_string($since) && $since !== '') {
             try {
-                $query->where('updated_at', '>', Carbon::parse($since));
+                $from = Carbon::parse($since);
+                // Un client modifié doit aussi rafraîchir ses devis. « >= » : dates à la seconde près.
+                $query->where(fn ($q) => $q
+                    ->where('updated_at', '>=', $from)
+                    ->orWhereHas('customer', fn ($c) => $c->where('updated_at', '>=', $from)));
             } catch (\Throwable) {
                 // ignore invalid since — return recent set
             }

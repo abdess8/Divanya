@@ -421,6 +421,11 @@ class ApiService {
     return this.parse<Quotation[]>(res, 'Impossible de charger les devis.');
   }
 
+  async getQuotation(id: string): Promise<Quotation> {
+    const res = await this.request(`/api/quotations/${encodeURIComponent(id)}`);
+    return this.parse<Quotation>(res, 'Impossible de charger le devis.');
+  }
+
   async getQuotationUpdates(since?: string): Promise<{ quotations: Quotation[]; serverTime: string }> {
     const qs = since ? `?since=${encodeURIComponent(since)}` : '';
     const res = await this.request(`/api/quotations/updates${qs}`);
