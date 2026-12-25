@@ -565,12 +565,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       file,
       message: payload.message,
       whatsappUrl: payload.whatsappUrl,
+      phone: payload.phoneNormalized || null,
+      clientName: known?.customer?.contactName || known?.customer?.companyName || 'Client',
     });
 
     if (result === 'shared') {
       showToast('Devis PDF envoyé sur WhatsApp');
     } else if (result === 'cancelled') {
-      showToast('Envoi annulé. Le message est copié si vous voulez le coller.', 'info');
+      showToast('Fenêtre fermée : le PDF n’a pas été envoyé.', 'info');
     } else {
       showToast('Glissez le PDF dans WhatsApp, puis collez le message sous le PDF (Ctrl + V).', 'info');
     }
